@@ -1,7 +1,7 @@
 {
   "package": "zhenguo",
-  "version": "R3",
-  "note": "Chinese names retained; Android native mode or local ADB bridge for Windows Python runners.",
+  "version": "R4",
+  "note": "Android linux/armv8 bitness-aware detection; no unnecessary Windows bridge on true Android AArch64 Python.",
   "sources": {
     "hongguo": "紅果.py",
     "huangdou": "黃豆.py",

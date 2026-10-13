@@ -34,13 +34,27 @@ _NATIVE = None
 _SEQ = int(time.time() * 1000000)
 
 
+def _is_android_runtime():
+    # Termux / embedded Android Python often reports sys.platform == "linux".
+    # Android Bionic presence matters more than the Python platform string.
+    return bool(sys.platform.startswith('android')
+                or os.environ.get('ANDROID_ROOT')
+                or os.path.isfile('/system/bin/getprop')
+                or os.path.isfile('/system/bin/linker64')
+                or os.path.isfile('/system/bin/linker'))
+
+
+def _python_bits():
+    # The ARMv8 CPU can execute 32-bit Python.  AArch64 ELF requires a
+    # 64-bit PROCESS, not merely a 64-bit-capable CPU.
+    return ctypes.sizeof(ctypes.c_void_p) * 8
+
+
 def _is_android_arm64():
     mach=platform.machine().lower().replace('_','-')
-    isarm=mach in ('aarch64','arm64','arm64-v8a')
-    isandroid=(sys.platform=='android' or bool(os.environ.get('ANDROID_ROOT'))
-               or os.path.isfile('/system/bin/getprop')
-               or os.path.isfile('/system/bin/linker64'))
-    return bool(isarm and isandroid)
+    is_arm=(mach in ('aarch64','arm64','arm64-v8a','armv8','armv8l','armv8-a')
+            or mach.startswith('armv8'))
+    return bool(_is_android_runtime() and _python_bits()==64 and is_arm)
 
 def _cache_dir():
     here=os.path.abspath(os.path.dirname(__file__))
@@ -69,7 +83,7 @@ def _matches(path,name):
 
 def _download(name):
     if not _is_android_arm64():
-        raise RuntimeError('此接口需要 Android ARM64，不能在 Windows 使用 .so')
+        raise RuntimeError('載入 .so 需 Android ARM64 64 位元 Python；目前 %s / %s / %d 位元'%(sys.platform,platform.machine(),_python_bits()))
     root=_cache_dir()
     os.makedirs(root,exist_ok=True)
     dst=os.path.join(root,name)
@@ -134,9 +148,8 @@ def _native_raw(req):
 
 
 
-# Windows / x86 runners cannot dlopen an Android ARM64 ELF.  They may use a
-# companion Android ARM64 device via ADB loopback TCP forwarding instead.
-# This bridge is LOCAL ONLY: never send native requests to arbitrary hosts.
+# Native bridge is optional. Do not confuse Android users with Windows ADB
+# commands, and do not equate an ARMv8 CPU with a 64-bit Python process.
 def _bridge_native(req):
     from urllib.error import URLError, HTTPError
     port=int(os.environ.get('ZHENGUO_BRIDGE_PORT','39128'))
@@ -144,16 +157,24 @@ def _bridge_native(req):
     url='http://127.0.0.1:%d/api'%port
     payload=json.dumps({'request':req},ensure_ascii=False,separators=(',',':')).encode('utf8')
     try:
-        r=Request(url,data=payload,headers={'Content-Type':'application/json; charset=utf-8','User-Agent':'zhenguo/0.2.248-R3'},method='POST')
-        with urlopen(r,timeout=180) as response:
+        request=Request(url,data=payload,headers={'Content-Type':'application/json; charset=utf-8',
+                                                    'User-Agent':'zhenguo/0.2.248-R4'},method='POST')
+        with urlopen(request,timeout=180) as response:
             raw=response.read(8*1024*1024+1)
         if len(raw)>8*1024*1024:raise RuntimeError('Android 橋接回應過大')
         result=json.loads(raw.decode('utf8'))
     except (OSError,URLError,HTTPError,ValueError) as e:
-        raise RuntimeError('目前 Python 執行於 %s/%s，無法直接載入 Android ARM64 .so；'
-                           '已嘗試 Android 橋接 127.0.0.1:%d 但連線失敗 (%s)。'
-                           '請在 ARM64 Android 啟動 tools/zhenguo_android_bridge.py，'
-                           'Windows 執行 adb forward tcp:%d tcp:%d。'%(sys.platform,platform.machine(),port,e,port,port))
+        env='Android' if _is_android_runtime() else sys.platform
+        msg='目前 Python 環境：%s / %s / %d 位元；Android ARM64 .so 需要 Android 64 位元 Python。'%(env,platform.machine(),_python_bits())
+        if _is_android_runtime():
+            if _python_bits()==32:
+                msg+='目前是 32 位元 Python，無法直接載入 64 位元 .so；請改用 64 位元的播放器/PythonLoader。'
+            else:
+                msg+='執行架構未被確認為 ARM64，不能直接載入此 .so。'
+            msg+='若已另外在同一台 Android 的 64 位元 Termux 啟動 tools/zhenguo_android_bridge.py，可用 127.0.0.1:%d；同機 Android 不需 Windows adb forward。'%port
+        else:
+            msg+='需要在 ARM64 Android 啟動 tools/zhenguo_android_bridge.py；若 Python 位於 Windows 電腦，才需要 Windows adb forward tcp:%d tcp:%d。'%(port,port)
+        raise RuntimeError(msg+'本機橋接 127.0.0.1:%d 連線失敗：%s'%(port,e))
     if not isinstance(result,dict) or result.get('ok') is not True:
         raise RuntimeError('Android 橋接原生接口：'+str(result.get('error') if isinstance(result,dict) else '回應格式錯誤')[:450])
     return result.get('data')
