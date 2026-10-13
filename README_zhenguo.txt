@@ -1,47 +1,61 @@
-zhenguo 0.2.248 獨立線上包（中文檔名 R2）
-===================================
-來源 APK：zhenguojian-0.2.248_128MiB_MergeNo50_arm64-v8a.apk
-GitLab 專案：https://gitlab.com/xoman9/zhenguo
-目標 JSON：https://gitlab.com/xoman9/zhenguo/-/raw/main/zhenguo.json
+zhenguo 0.2.248 R3（黃豆 catalog：Windows/Android 分流）
+====================================================
+來源：使用者提供的 R2 中文檔名線上包，原生 ARM64 SO 雜湊完全不變。
+GitLab 只使用 xoman9/zhenguo，不更動 xoman9/oktv。
 
-本包與 xoman9/oktv 完全分開，不修改原版 APK、不修改既有 oktv JSON。
+錯誤原因（R2）
+------------
+黃豆和其他站源在 Windows Python 中呼叫 Android ARM64 .so，R2 直接阻止載入並顯示
+「此接口需要 Android ARM64，不能在 Windows 使用 .so」。
+這是不同 OS/CPU 的二進位相容性問題，不是黃豆 catalog API 回傳錯誤。
 
-檔案內容
-- zhenguo.json：TVBox/Fongmi/OK影視 Python 站源清單。
-- py/*.py：各頻道獨立站源（每個檔案可單獨被 TVBox Python Loader 匯入）。
-- native/arm64-v8a/libduanju_core.so：從指定 APK 直接抽出的 ARM64 Go 核心。
-- native/arm64-v8a/libc++_shared.so：同一 APK 抽出的必要相依 SO。
-- native_manifest.json：檔案大小及 SHA-256 固定清單。
-- sources_and_categories.json：二進位來源候選與分類驗證狀態。
-- apk_category_terms.json：APK 字串池可辨認的分類詞與二進位位址（不是分類 ID）。
-- native_functions.txt：APK 內 Go Downloader 方法名稱證據。
-- upload_gitlab_zhenguo.bat / .py：推送 GitLab 並核對全部遠端檔案的 Git object ID。
-- tools/check_apk_core.py：對指定 APK 重驗 SO 雜湊。
+R3 修改
+-------
+1. 55 個中文名 py 維持原始 native catalog/detail/resolve/分類/頁面/授權邏輯。
+2. 在真正 Android ARM64 的 Python 執行時，維持原生下載 + SHA-256 驗證 + ctypes.CDLL。
+3. Windows / 非 ARM64 Python 不再嘗試載入 .so，改用 *可選* 本機 ADB 轉發到
+   Android ARM64 的 bridge。Bridge 原生程式仍在 Android 上執行，Windows 只送 JSON。
+4. bridge 只監聽 Android 127.0.0.1:39128，拒絕任意初始化及未知 action。
+5. 依照先前要求移除花果、網果站源；不修改其他 55 站名稱與原生 source 編碼。
+6. zhenguo.json 的站源 Python api 新增 ?v=0248-r3-bridge 用於避開快取。
+7. 原來的兩個 ARM64 .so 全部保持原檔、原雜湊；沒有 Windows DLL。
 
-安裝（Windows 10）
-1. 確定 Git、Python 3 已安裝，以及你有 xoman9/zhenguo 的推送權限。
-2. 解壓縮全部檔案到同一目錄。
-3. 雙擊 upload_gitlab_zhenguo.bat。
-4. 看見 [VERIFIED] 和 [SUCCESS] 才表示遠端部署完成。
-5. 在 OK影視/Fongmi 載入：
-   https://gitlab.com/xoman9/zhenguo/-/raw/main/zhenguo.json?v=0.2.248-r2-chinese
-6. 先開「花果」「黃豆」「紅果」，按「分類查詢／診斷」檢查原生站源。
+方法 A：直接用 ARM64 Android APP（建議）
+--------------------------------------
+在 Android ARM64 上使用 PythonLoader 匯入
+https://gitlab.com/xoman9/zhenguo/-/raw/main/zhenguo.json?v=0.2.248-r3-bridge
+程式將直接載入 Android 原生核心，不需橋接。
+請注意：『播放器在 Android』不代表『Python 站源在 Android 執行』。
+若 PythonLoader 實際在 Windows/PC，仍需方法 B。
 
-技術與驗證注意事項
-- APK 是 Android ARM64；無法在本執行環境直接執行其 Go 原生接口。56 筆是 APK 二進位中辨識到的來源「候選」，不是 56 筆全部通過實機 catalog/播放測試。
-- 每個候選是否被這個 APK 版本真正啟用，要以 Android 上 catalog PASS 為準；上個版本的「網果 wangguo」在此核心沒有來源字串，因此本包不含網果。
-- 本版能靜態確認各站源名稱、部分 native fetch 函式；無法離線從二進位取得所有頻道對應的完整分類 ID。入口提供「全部片庫」＋「分類查詢／診斷」；按診斷會探測 categories/sources action。如果 categories 回傳可驗證的分類名稱及 ID，會存到 Android 私有快取並於再次進入頻道時顯示；若不支援則不會捏造分類。
-- 封面和正片是否顯示：需 Android 實機測試；保留原生 TLS、會員、試看與授權，絕不以試看片段代替正片。
-- 下載 SO 需 HTTPS，且通過檔案大小與 SHA-256；下載後存於 app 私有 cache/zhenguo_native_0248/，不從外部 /OKTV/native/ 直接載入舊版核心。
-- 同一台裝置使用此核心的第一個站源首次載入，可能需下載約 38MB 核心及 1.3MB libc++_shared.so。
-- 核心只依賴 Android 系統 liblog/libdl/libm/libc 以及提供的 libc++_shared.so；APP 其餘 FFmpeg/MPV SO 不參與 catalog/detail/resolve 的強制載入，未放入主包，避免與主 APP 內建 FFmpeg 名稱衝突。
-- Java/Flutter UI 中非核心 native 功能（例如直接呼叫 MediaKit、原 APP 的登入態）未重建，無法保證原版 APP 所有播放情形完全相同。
+方法 B：Windows PythonLoader + 真正 ARM64 Android（USB/ADB 橋接）
+--------------------------------------------------------------
+需要：一台可使用 Android ARM64 Termux Python 的實機、Windows adb、USB 偵錯。
 
-R2 中文檔名修正
-==================
-- 56 個 py/*.py 檔名改為站源顯示名稱（如：紅果.py、黃豆.py、黃果AI.py、花果.py）。
-- 原本僅英文品牌的站源以「站源_」標示（例如「站源_JavDB.py」），避免自創品牌中文譯名。
-- zhenguo.json 的 api 已同步改為 GitLab raw 中文路徑的 URL 編碼形式。
-- ext 的原生 source 代碼不變，原生分類、逐集解析、SO 及授權流程都不變。
-- py_filename_map.json 是 source→中文檔名清單，GitLab 上傳會刪除 R1 舊英文檔以避免混淆。
-- 部署後需重新載入 zhenguo.json?v=0.2.248-r2-chinese 以避開設定快取。
+1. 將 R3 ZIP 解壓到 Android Termux 可讀的位置（例如 Termux $HOME/zhenguo），
+   包含 py/ 和 tools/、native/。
+2. Android Termux 執行：pkg install python
+3. 在 Termux 解壓後的目錄執行：python tools/zhenguo_android_bridge.py
+   服務僅在 Android 127.0.0.1:39128 上運行，首次呼叫會下載並驗證兩個 .so。
+4. Windows USB 連上 Android，確認 adb devices 能看到授權的實機。
+5. Windows 命令列執行：adb forward tcp:39128 tcp:39128
+6. Windows PythonLoader 載入上方 R3 JSON，會自動使用 127.0.0.1:39128 的
+   Android 原生 bridge；Windows 不必也不能直接載入 ARM64 .so。
+   Windows 端檢查：curl http://127.0.0.1:39128/health
+
+未完成橋接步驟時，R3 會顯示明確的 ADB/bridge 連線訊息，這是預期結果。
+若程式在 Android x86 模擬器上執行，也不能直接載入這兩個 ARM64 .so。
+
+上傳
+----
+Windows 解壓後執行 upload_gitlab_zhenguo.bat，等待 [VERIFIED]、[SUCCESS]。
+僅操作 GitLab 專案 xoman9/zhenguo，且上傳後才可由原始 raw URL 讀到新程式。
+不代表已透過 Android 真機完成 catalog、detail、resolve 測試。
+
+限制
+----
+- Native ARM64 .so 是 APK 專屬介面，是否能在 Android/Termux Python 環境成功
+  initialize/catalog，需要實機確認，無法用本機 Linux/Windows 驗證。
+- Android 版本、App linker namespace 與執行目錄權限可能導致 dlopen 失敗；
+  屆時應保留完整 Android 錯誤以排查，不能以 Windows 測試通過代替實機確認。
+- 本包不修改 APK、不繞過授權/DRM、不以試看片段替代正片。

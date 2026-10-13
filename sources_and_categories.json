@@ -6,7 +6,8 @@
     "Source names proven by binary literal; some providers may not be supported by this build.",
     "This offline APK has no complete source-to-category ID table; exact server categories need ARM64 runtime testing.",
     "Native authorization and TLS checks are preserved.",
-    "wangguo absent from the selected core and intentionally excluded."
+    "wangguo absent from the selected core and intentionally excluded.",
+    "R3: huaguo/wangguo hidden/removed as requested; local ADB Android bridge for non-ARM64 Python loaders"
   ],
   "sites": [
     {
@@ -79,21 +80,6 @@
         {
           "name": "全部片庫",
           "id": "huangguo-video",
-          "status": "base route"
-        }
-      ],
-      "playback": "requires Android online resolve and per-episode authorization"
-    },
-    {
-      "source": "huaguo",
-      "name": "花果",
-      "evidence": "observed",
-      "binary_literal": true,
-      "catalog": "requires Android online check",
-      "categories": [
-        {
-          "name": "全部片庫",
-          "id": "huaguo",
           "status": "base route"
         }
       ],

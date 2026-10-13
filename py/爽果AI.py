@@ -35,11 +35,12 @@ _SEQ = int(time.time() * 1000000)
 
 
 def _is_android_arm64():
-    mach=platform.machine().lower()
+    mach=platform.machine().lower().replace('_','-')
     isarm=mach in ('aarch64','arm64','arm64-v8a')
-    isandroid=bool(os.environ.get('ANDROID_ROOT') or os.path.isfile('/system/bin/getprop') or 'android' in platform.platform().lower())
-    return isarm and isandroid
-
+    isandroid=(sys.platform=='android' or bool(os.environ.get('ANDROID_ROOT'))
+               or os.path.isfile('/system/bin/getprop')
+               or os.path.isfile('/system/bin/linker64'))
+    return bool(isarm and isandroid)
 
 def _cache_dir():
     here=os.path.abspath(os.path.dirname(__file__))
@@ -132,7 +133,34 @@ def _native_raw(req):
     return obj
 
 
+
+# Windows / x86 runners cannot dlopen an Android ARM64 ELF.  They may use a
+# companion Android ARM64 device via ADB loopback TCP forwarding instead.
+# This bridge is LOCAL ONLY: never send native requests to arbitrary hosts.
+def _bridge_native(req):
+    from urllib.error import URLError, HTTPError
+    port=int(os.environ.get('ZHENGUO_BRIDGE_PORT','39128'))
+    if not 1 <= port <= 65535:raise RuntimeError('非法橋接連接埠')
+    url='http://127.0.0.1:%d/api'%port
+    payload=json.dumps({'request':req},ensure_ascii=False,separators=(',',':')).encode('utf8')
+    try:
+        r=Request(url,data=payload,headers={'Content-Type':'application/json; charset=utf-8','User-Agent':'zhenguo/0.2.248-R3'},method='POST')
+        with urlopen(r,timeout=180) as response:
+            raw=response.read(8*1024*1024+1)
+        if len(raw)>8*1024*1024:raise RuntimeError('Android 橋接回應過大')
+        result=json.loads(raw.decode('utf8'))
+    except (OSError,URLError,HTTPError,ValueError) as e:
+        raise RuntimeError('目前 Python 執行於 %s/%s，無法直接載入 Android ARM64 .so；'
+                           '已嘗試 Android 橋接 127.0.0.1:%d 但連線失敗 (%s)。'
+                           '請在 ARM64 Android 啟動 tools/zhenguo_android_bridge.py，'
+                           'Windows 執行 adb forward tcp:%d tcp:%d。'%(sys.platform,platform.machine(),port,e,port,port))
+    if not isinstance(result,dict) or result.get('ok') is not True:
+        raise RuntimeError('Android 橋接原生接口：'+str(result.get('error') if isinstance(result,dict) else '回應格式錯誤')[:450])
+    return result.get('data')
+
 def _native(req):
+    if not _is_android_arm64():
+        return _bridge_native(req)
     if req.get('action')!='initialize':
         _initialize()
     return _native_raw(req)

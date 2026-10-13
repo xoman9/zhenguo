@@ -1,14 +1,13 @@
 {
   "package": "zhenguo",
-  "version": "R2",
-  "note": "source/ext remains unchanged. Filenames match the Chinese site names; English-only brand names use 站源_ prefix, without inventing a Chinese brand name.",
+  "version": "R3",
+  "note": "Chinese names retained; Android native mode or local ADB bridge for Windows Python runners.",
   "sources": {
     "hongguo": "紅果.py",
     "huangdou": "黃豆.py",
     "cloudfront": "黃果（Cloudfront）.py",
     "huangguoai": "黃果AI.py",
     "huangguo-video": "黃果(Video).py",
-    "huaguo": "花果.py",
     "yeguo": "野果.py",
     "niuguo": "牛果.py",
     "yaguo": "芽果.py",
