@@ -264,41 +264,114 @@ class Spider(BaseSpider):
         return bool(re.search(r'\.(m3u8|mp4|mpd)(?:\?|$)',str(url or ''),re.I))
     def manualVideoCheck(self):return False
     def _saved_categories(self):
-        """Show only IDs actually returned by this core's category action."""
+        """Read categories fetched from the real native provider, never guessed."""
         path=os.path.join(_cache_dir(),'categories_'+SOURCE+'.json')
         try:
             with open(path,'r',encoding='utf8') as f:out=json.load(f)
-            return out if isinstance(out,list) else []
+            if not isinstance(out,list):return []
+            return [x for x in out if isinstance(x,dict) and x.get('id') and x.get('name')][:200]
         except (OSError,ValueError,TypeError):return []
-    def _store_categories(self,obj):
-        if isinstance(obj,dict):
-            for key in ('categories','list','items','data','result'):
-                v=obj.get(key)
-                if isinstance(v,list):obj=v;break
-                if isinstance(v,dict) and isinstance(v.get('categories'),list):
-                    obj=v['categories'];break
-        if not isinstance(obj,list):return 0
+    def _category_groups(self,obj,from_catalog=False):
+        """Recognize common native categories response envelopes, not movie rows."""
+        keys=('categories','categoryList','category_list','categorys',
+              'types','typeList','type_list','classes','class','genres',
+              'genreList','tags','tagList','filters','subCategories',
+              'subcategories','channels','channelsList')
+        wrapper=('data','result','payload','response','body')
+        queue=[(obj,0,False)];seen=set();groups=[]
+        while queue and len(seen)<90:
+            cur,depth,inside=queue.pop(0)
+            if depth>5 or id(cur) in seen:continue
+            seen.add(id(cur))
+            if isinstance(cur,list):
+                if not from_catalog or inside:groups.append(cur)
+                for item in cur[:20]:
+                    if isinstance(item,dict) and any(k in item for k in keys):
+                        queue.append((item,depth+1,inside))
+            elif isinstance(cur,dict):
+                for k in keys:
+                    v=cur.get(k)
+                    if isinstance(v,list):groups.append(v)
+                    elif isinstance(v,dict):queue.append((v,depth+1,True))
+                # 'list'/'items' are accepted only for responses to the category action.
+                if not from_catalog or inside:
+                    for k in ('list','items','rows','records'):
+                        v=cur.get(k)
+                        if isinstance(v,list):groups.append(v)
+                for k in wrapper:
+                    v=cur.get(k)
+                    if isinstance(v,(dict,list)):queue.append((v,depth+1,inside))
+        return groups
+    def _store_categories(self,obj,from_catalog=False):
+        groups=self._category_groups(obj,from_catalog=from_catalog)
         categories=[];seen=set()
-        for item in obj[:200]:
-            if not isinstance(item,dict):continue
-            ident=_string(item,'categoryId','type_id','id','slug','value','code')
-            name=_string(item,'name','categoryName','type_name','title','label')
-            if not ident or not name or len(ident)>96 or len(name)>70:continue
-            if ident==SOURCE or ident in seen:continue
-            seen.add(ident);categories.append({'id':ident,'name':name})
+        for group in groups:
+            for item in group[:250]:
+                if not isinstance(item,dict):continue
+                # Do not misinterpret a list of dramas as a category list.
+                if any(k in item for k in ('chapters','episodes','episodeCount',
+                      'playUrl','videoUrl','dramaId','vod_id','sourceId')):continue
+                ident=_string(item,'categoryId','category_id','type_id','typeId',
+                              'id','slug','value','code','cid','tid','genreId','tagId')
+                name=_string(item,'categoryName','category_name','type_name',
+                             'typeName','name','title','label','text','displayName')
+                if not ident or not name or len(ident)>100 or len(name)>80:continue
+                if ident in (SOURCE,'all','ALL','-1') or ident in seen:continue
+                if not re.search(r'[^\s\d]',name):continue
+                seen.add(ident);categories.append({'id':ident,'name':name})
+                if len(categories)>=200:break
+            if len(categories)>=200:break
         if not categories:return 0
         dest=os.path.join(_cache_dir(),'categories_'+SOURCE+'.json')
         os.makedirs(os.path.dirname(dest),exist_ok=True)
         tmp=dest+'.tmp'
-        with open(tmp,'w',encoding='utf8') as f:
-            json.dump(categories,f,ensure_ascii=False)
-        os.replace(tmp,dest)
+        try:
+            with open(tmp,'w',encoding='utf8') as f:
+                json.dump(categories,f,ensure_ascii=False)
+            os.replace(tmp,dest)
+        finally:
+            try:os.remove(tmp)
+            except OSError:pass
         return len(categories)
+    def _auto_load_categories(self):
+        """Discover once on entry; cache failed probes briefly to avoid retry storms."""
+        categories=self._saved_categories()
+        marker=os.path.join(_cache_dir(),'categories_'+SOURCE+'_probe.json')
+        now=time.time(); last=0.0
+        try:
+            with open(marker,'r',encoding='utf8') as f:
+                last=float(json.load(f).get('checked',0))
+        except (OSError,ValueError,TypeError,OverflowError):pass
+        ttl=86400 if categories else 600
+        if now-last<ttl:return categories
+        # Native categories is preferred; catalog metadata is a second option.
+        # Failure must never disable the site's normal all-videos route.
+        try:
+            try:
+                result=_native({'action':'categories','source':SOURCE})
+                if self._store_categories(result):return self._saved_categories()
+            except Exception as e:
+                self._category_error=str(e)[:250]
+            # Some providers embed a category list in their catalog response.
+            try:
+                result=self._native_catalog(1)
+                if self._store_categories(result,from_catalog=True):
+                    return self._saved_categories()
+            except Exception as e:
+                self._category_error=str(e)[:250]
+        finally:
+            # Best-effort probe state; don't fail homeContent if storage is readonly.
+            try:
+                os.makedirs(os.path.dirname(marker),exist_ok=True)
+                tmp=marker+'.tmp'
+                with open(tmp,'w',encoding='utf8') as f:json.dump({'checked':now},f)
+                os.replace(tmp,marker)
+            except (OSError,ValueError):pass
+        return categories
     def homeContent(self,filter=False):
-        # Display only native-verified category IDs recovered at runtime.
         classes=[{'type_id':SOURCE,'type_name':'全部片庫'}]
         classes.extend({'type_id':SOURCE+':'+x['id'],'type_name':x['name']}
-                       for x in self._saved_categories())
+                       for x in self._auto_load_categories())
         classes.append({'type_id':SOURCE+':__categories__','type_name':'分類查詢／診斷'})
         return {'class':classes,'filters':{}}
     def homeVideoContent(self):return {'list':[]}
@@ -318,9 +391,12 @@ class Spider(BaseSpider):
               'SO 網址: '+ROOT_URL+'libduanju_core.so',
               'SHA-256: '+SO_MANIFEST['libduanju_core.so'][1]]
         try:
-            lib,path=_load_native()
-            rows.append('SO: PASS '+path)
-            _initialize();rows.append('initialize: PASS')
+            if _is_android_arm64():
+                lib,path=_load_native()
+                rows.append('SO: PASS '+path)
+                _initialize();rows.append('initialize: PASS')
+            else:
+                rows.append('SO: external Android bridge required for this Python process')
         except Exception as e:
             rows.append('SO/initialize: FAIL '+str(e)[:240]);return '\n'.join(rows)
         try:
@@ -356,6 +432,9 @@ class Spider(BaseSpider):
         cat=tid[len(SOURCE)+1:] if ':' in tid else ''
         try:
             data=self._native_catalog(page,cat)
+            if page==1 and not cat:
+                try:self._store_categories(data,from_catalog=True)
+                except (OSError,ValueError,TypeError):pass
             arr=data.get('items') or []
             if not isinstance(arr,list):raise RuntimeError('items 非 list')
             if page==1:
