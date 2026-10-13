@@ -1,4 +1,4 @@
-zhenguo 0.2.248 獨立線上包（初版 R1）
+zhenguo 0.2.248 獨立線上包（中文檔名 R2）
 ===================================
 來源 APK：zhenguojian-0.2.248_128MiB_MergeNo50_arm64-v8a.apk
 GitLab 專案：https://gitlab.com/xoman9/zhenguo
@@ -24,7 +24,7 @@ GitLab 專案：https://gitlab.com/xoman9/zhenguo
 3. 雙擊 upload_gitlab_zhenguo.bat。
 4. 看見 [VERIFIED] 和 [SUCCESS] 才表示遠端部署完成。
 5. 在 OK影視/Fongmi 載入：
-   https://gitlab.com/xoman9/zhenguo/-/raw/main/zhenguo.json?v=0.2.248-r1
+   https://gitlab.com/xoman9/zhenguo/-/raw/main/zhenguo.json?v=0.2.248-r2-chinese
 6. 先開「花果」「黃豆」「紅果」，按「分類查詢／診斷」檢查原生站源。
 
 技術與驗證注意事項
@@ -36,3 +36,12 @@ GitLab 專案：https://gitlab.com/xoman9/zhenguo
 - 同一台裝置使用此核心的第一個站源首次載入，可能需下載約 38MB 核心及 1.3MB libc++_shared.so。
 - 核心只依賴 Android 系統 liblog/libdl/libm/libc 以及提供的 libc++_shared.so；APP 其餘 FFmpeg/MPV SO 不參與 catalog/detail/resolve 的強制載入，未放入主包，避免與主 APP 內建 FFmpeg 名稱衝突。
 - Java/Flutter UI 中非核心 native 功能（例如直接呼叫 MediaKit、原 APP 的登入態）未重建，無法保證原版 APP 所有播放情形完全相同。
+
+R2 中文檔名修正
+==================
+- 56 個 py/*.py 檔名改為站源顯示名稱（如：紅果.py、黃豆.py、黃果AI.py、花果.py）。
+- 原本僅英文品牌的站源以「站源_」標示（例如「站源_JavDB.py」），避免自創品牌中文譯名。
+- zhenguo.json 的 api 已同步改為 GitLab raw 中文路徑的 URL 編碼形式。
+- ext 的原生 source 代碼不變，原生分類、逐集解析、SO 及授權流程都不變。
+- py_filename_map.json 是 source→中文檔名清單，GitLab 上傳會刪除 R1 舊英文檔以避免混淆。
+- 部署後需重新載入 zhenguo.json?v=0.2.248-r2-chinese 以避開設定快取。
