@@ -1,0 +1,853 @@
+{
+  "extracted_from_apk": "zhenguojian-0.2.248_128MiB_MergeNo50_arm64-v8a.apk",
+  "apk_sha256": "1a915550f3ebe2dc8bc0374b69c0d488537eb94dca139cb4b655f9a5e70da67e",
+  "core_sha256": "2e576735cacd1705b8c33d461e4c24b5b91a2b87c4d74231fecbadaba9cc95a4",
+  "notes": [
+    "Source names proven by binary literal; some providers may not be supported by this build.",
+    "This offline APK has no complete source-to-category ID table; exact server categories need ARM64 runtime testing.",
+    "Native authorization and TLS checks are preserved.",
+    "wangguo absent from the selected core and intentionally excluded."
+  ],
+  "sites": [
+    {
+      "source": "hongguo",
+      "name": "紅果",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "hongguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "huangdou",
+      "name": "黃豆",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "huangdou",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "cloudfront",
+      "name": "黃果（Cloudfront）",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "cloudfront",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "huangguoai",
+      "name": "黃果AI",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "huangguoai",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "huangguo-video",
+      "name": "黃果(Video)",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "huangguo-video",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "huaguo",
+      "name": "花果",
+      "evidence": "observed",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "huaguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "yeguo",
+      "name": "野果",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "yeguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "niuguo",
+      "name": "牛果",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "niuguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "yaguo",
+      "name": "芽果",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "yaguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "guanguo",
+      "name": "觀果",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "guanguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "heguo",
+      "name": "河果",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "heguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "xingguo",
+      "name": "星果",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "xingguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "maoguo",
+      "name": "貓果",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "maoguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "fanguo",
+      "name": "飯果",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "fanguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "wuguo",
+      "name": "伍果",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "wuguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "miguo",
+      "name": "米果",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "miguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "yanguo",
+      "name": "艷果",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "yanguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "taoguo",
+      "name": "桃果",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "taoguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "youguo",
+      "name": "柚果",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "youguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "liuguo",
+      "name": "榴果",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "liuguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "meiguo",
+      "name": "美果",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "meiguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "zaoguo",
+      "name": "棗果",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "zaoguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "caoguo",
+      "name": "草果",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "caoguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "chaoguo",
+      "name": "超果",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "chaoguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "xiongguo",
+      "name": "熊果",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "xiongguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "shuangguo",
+      "name": "爽果",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "shuangguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "shuangguoai",
+      "name": "爽果AI",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "shuangguoai",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "chengguodj",
+      "name": "城果（短劇）",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "chengguodj",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "tangguo",
+      "name": "糖果",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "tangguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "fengguo",
+      "name": "鳳果",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "fengguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "jiaoguo",
+      "name": "角果",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "jiaoguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "jieguo",
+      "name": "桔果",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "jieguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "zhenguo",
+      "name": "貞果",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "zhenguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "cangguo",
+      "name": "倉果",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "cangguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "dangguo",
+      "name": "檔果",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "dangguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "huiguo",
+      "name": "會果",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "huiguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "jinpai",
+      "name": "金牌",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "jinpai",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "guazi",
+      "name": "瓜子",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "guazi",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "huangju",
+      "name": "黃劇",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "huangju",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "manman",
+      "name": "漫果",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "manman",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "dsd",
+      "name": "DSD",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "dsd",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "javdb",
+      "name": "JavDB",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "javdb",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "javbus",
+      "name": "JavBus",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "javbus",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "jable",
+      "name": "Jable",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "jable",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "bilifun",
+      "name": "BiliFun",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "bilifun",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "whostv",
+      "name": "WhosTV",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "whostv",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "av2",
+      "name": "AV2",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "av2",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "hsck",
+      "name": "HSCK",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "hsck",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "hsex",
+      "name": "HSEX",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "hsex",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "javbobo",
+      "name": "JavBobo",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "javbobo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "xifan",
+      "name": "西飯",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "xifan",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "rebo",
+      "name": "熱播",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "rebo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "bangguo",
+      "name": "榜果",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "bangguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "hanime",
+      "name": "Hanime",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "hanime",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "x134",
+      "name": "134X",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "x134",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "xueguo",
+      "name": "學果",
+      "evidence": "literal",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "xueguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    }
+  ]
+}

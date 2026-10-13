@@ -1,0 +1,18 @@
+{
+  "source_apk": "zhenguojian-0.2.248_128MiB_MergeNo50_arm64-v8a.apk",
+  "source_apk_sha256": "1a915550f3ebe2dc8bc0374b69c0d488537eb94dca139cb4b655f9a5e70da67e",
+  "libraries": {
+    "libc++_shared.so": {
+      "size": 1304848,
+      "sha256": "35e56d209d7f28a79bf1e263cbf1e4bafc5038448dea0a954cba0423a28f0f6b",
+      "source_apk_path": "lib/arm64-v8a/libc++_shared.so"
+    },
+    "libduanju_core.so": {
+      "size": 37813728,
+      "sha256": "2e576735cacd1705b8c33d461e4c24b5b91a2b87c4d74231fecbadaba9cc95a4",
+      "source_apk_path": "lib/arm64-v8a/libduanju_core.so"
+    }
+  },
+  "architecture": "arm64-v8a",
+  "policy": "HTTPS + exact size + SHA256; independent SO files"
+}
