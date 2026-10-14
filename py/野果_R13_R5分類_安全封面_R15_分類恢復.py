@@ -557,6 +557,54 @@ def _chapter_id(ch):
 
 _ZG_YEGUO_KNOWN_CATEGORIES = (('theme:7', '野果原创'), ('theme:8', '真人短剧'), ('theme:9', '魔改漫剧'), ('theme:10', '网红改编'), ('theme:11', 'PMV裸舞'), ('setting:23', '禁忌伦理'), ('setting:24', '职场反差'), ('setting:25', '改造调教'), ('setting:26', '出轨绿帽'), ('setting:27', '高H剧情'), ('setting:28', '后宫多人'), ('setting:29', '逆袭系统'), ('background:39', '校园'), ('background:40', '都市'), ('background:41', '年代'), ('background:43', '古代'), ('background:44', '玄幻'), ('background:45', '末世'), ('background:46', '灵异'), ('time:1', '7天内'), ('time:2', '14天内'), ('time:3', '30天内'), ('time:4', '90天内'), ('recommend:1', '最新'), ('recommend:2', '最热'))
 
+# ZG_YEGUO_CATEGORY_VALIDATION_V2
+_ZG_YG_LEGACY = dict(_ZG_YEGUO_KNOWN_CATEGORIES)
+
+def _yg_labels_and_ids(item):
+    # Only trust genre/category fields returned by the same live provider.
+    import re
+    labels=set()
+    ids=set()
+    if not isinstance(item,dict):return labels,ids
+    def norm(v):return re.sub(r'\s+','',str(v or '')).casefold()
+    keys={'theme','setting','background','tags','taglist','genre','genres',
+          'category','categories','categoryname','categoriesnames','topic',
+          'topics','labels','typename','type','filters'}
+    def walk(o,group='',depth=0):
+        if depth>5 or len(labels)>120:return
+        if isinstance(o,(str,int,float)):
+            s=str(o).strip()
+            if s:
+                labels.add(norm(s))
+                if group and s.isdigit():ids.add(group+':'+s)
+        elif isinstance(o,(list,tuple)):
+            for v in o[:45]:walk(v,group,depth+1)
+        elif isinstance(o,dict):
+            for k,v in list(o.items())[:65]:
+                name=str(k).lower().replace('_','').replace('-','')
+                if name in ('id','value','code') and group and str(v).isdigit():
+                    ids.add(group+':'+str(v))
+                if name in ('themeid','settingid','backgroundid') and str(v).isdigit():
+                    ids.add(name[:-2]+':'+str(v))
+                if name in keys or name in ('name','label','tagname','categoryid','typeid','id','value'):
+                    nextgroup=name if name in ('theme','setting','background') else group
+                    walk(v,nextgroup,depth+1)
+    for key,value in item.items():
+        name=str(key).lower().replace('_','').replace('-','')
+        if name in keys or name in ('themeid','settingid','backgroundid'):
+            walk({name:value} if name.endswith('id') else value,
+                 name if name in ('theme','setting','background') else '')
+    return labels,ids
+
+def _yg_matches(item,category,name):
+    import re
+    labels,ids=_yg_labels_and_ids(item)
+    return category in ids or re.sub(r'\s+','',name).casefold() in labels
+
+def _yg_fingerprint(items):
+    return tuple(str(x.get('sourceId') or x.get('id') or '')
+                 for x in items[:8] if isinstance(x,dict))
+
 class Spider(BaseSpider):
     def __init__(self):
         self.source=SOURCE
@@ -576,6 +624,49 @@ class Spider(BaseSpider):
     def isVideoFormat(self,url):
         return bool(re.search(r'\.(m3u8|mp4|mpd)(?:\?|$)',str(url or ''),re.I))
     def manualVideoCheck(self):return False
+    def _yg_verified_category(self, category, page):
+        # Real native-filter result first; original-app display IDs may not
+        # be accepted by the current native core. Never fill with unrelated movies.
+        name=_ZG_YG_LEGACY[category]
+        base=self._native_catalog(page)
+        unfiltered=base.get('items') or []
+        if not isinstance(unfiltered,list):unfiltered=[]
+        suffix=category.split(':',1)[-1]
+        for cid in (category,suffix,name):
+            try:
+                data=self._native_catalog(page,cid)
+                arr=data.get('items') or []
+                if not isinstance(arr,list) or not arr:continue
+                if _yg_fingerprint(arr)==_yg_fingerprint(unfiltered):continue
+                # A changed list may still be unrelated; if native items
+                # contain category metadata, require at least one matching tag.
+                has_category_metadata=any(
+                    _yg_labels_and_ids(x)!=(set(),set()) for x in arr[:20]
+                    if isinstance(x,dict))
+                if has_category_metadata and not any(
+                    _yg_matches(x,category,name) for x in arr[:20]
+                    if isinstance(x,dict)):
+                    continue
+                return data
+            except Exception as ex:
+                self._category_error='Filter '+cid+': '+str(ex)[:130]
+        # Filter only real catalog records whose own metadata proves a match.
+        found=[]
+        seen=set()
+        for offset in range(3 if page==1 else 1):
+            data=base if offset==0 else self._native_catalog(page+offset)
+            arr=data.get('items') or []
+            if not isinstance(arr,list):break
+            for item in arr:
+                if not isinstance(item,dict) or not _yg_matches(item,category,name):continue
+                sid=str(item.get('sourceId') or item.get('id') or '')
+                if sid and sid in seen:continue
+                if sid:seen.add(sid)
+                found.append(item)
+                if len(found)>=48:break
+            if len(found)>=48 or not arr:break
+        return {'items':found,'page':page,'hasMore':len(found)>=48}
+
     def _verified_fallback_categories(self):
         # Original-app category metadata fallback for UI.
         # The source's own live catalog remains authoritative.
@@ -780,8 +871,17 @@ class Spider(BaseSpider):
             return {'list':[],'page':page,'pagecount':page,'limit':0,'total':0,'msg':'跨來源分類已阻止'}
         cat=tid[len(SOURCE)+1:] if ':' in tid else ''
         try:
-            data=self._native_catalog(page,cat)
+            data=(self._yg_verified_category(cat,page) if cat in _ZG_YG_LEGACY
+                  else self._native_catalog(page,cat))
             arr=data.get('items') or []
+            if cat in _ZG_YG_LEGACY and not arr:
+                report=('野果分類：'+cat+'／'+_ZG_YG_LEGACY[cat]+'\n'
+                        '原生來源沒有回傳可驗證的分類影片，已阻止錯誤配對。\n'
+                        '請查看分類查詢／診斷確認該站原生分類 ID。')
+                v='ZGDIAG.'+_pack({'report':report})
+                return {'list':[{'vod_id':v,'vod_name':'分類尚無可驗證影片（點入看原因）',
+                                 'vod_pic':'','vod_remarks':cat}],
+                        'page':page,'pagecount':page,'limit':1,'total':1}
             if not isinstance(arr,list):raise RuntimeError('items 非 list')
             # Some APK catalogs return 1000+ items on every page. Bound poster
             # detail lookups and render a genuine local window instead of 2495 images.

@@ -363,6 +363,7 @@ def _poster_diagnostic(self):
         lines.append('HTTP 200+JPEG/PNG/WebP 仍空白：檢查播放器圖片載入；HEIC/AVIF 應轉格式。403/404/TLS 請先修正來源驗證或網址。')
     except Exception as e:lines.append('原生圖片診斷失敗：'+str(e)[:220])
     lines.append('代理統計：'+json.dumps(_ZG_COVER_COUNTS,ensure_ascii=False))
+    lines.append('代理狀態：'+json.dumps(_ZG_COVER_COUNTS,ensure_ascii=False))
     return '\n'.join(lines)
 
 
@@ -451,41 +452,41 @@ def _zg_decode_poster_ref(payload):
     except (ValueError,UnicodeError,zlib.error,TypeError):return ''
     return url if _zg_poster_url_ok(url) else ''
 
+# ZG_HGAI_PROXY_R8_COMPAT_V2
 def _zg_proxy_url_with_params(self, params):
-    """Prefer real, loopback HTTP URLs that image loaders can fetch.
-
-    Do not invent a port, and do not return a proxy:// URI as an image link.
-    """
-    from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
-    methods=(('dict', lambda: self.getProxyUrl(params)),
-             ('local', lambda: self.getProxyUrl(local=True)),
-             ('plain', lambda: self.getProxyUrl()))
+    from urllib.parse import urlsplit, parse_qs, urlencode
+    candidates=[]
     errors=[]
-    for name,invoke in methods:
-        try:
-            base=invoke()
-        except Exception as exc:
-            errors.append(name+':'+type(exc).__name__)
-            continue
-        if not isinstance(base,str):continue
-        base=base.strip()
-        try:
-            parsed=urlsplit(base)
-            if parsed.scheme not in ('http','https') or parsed.hostname not in ('127.0.0.1','localhost','::1'):
-                errors.append(name+':not-http-loopback')
-                continue
-            # Preserve routing arguments like do=py, but force type/u to the
-            # current poster request (some hosts silently discard getProxyUrl(dict)).
-            q=dict(parse_qsl(parsed.query, keep_blank_values=True))
-            q.update({str(k):str(v) for k,v in params.items()})
-            if not ('do' in q or 'type' in q and 'u' in q and parsed.path.endswith('/proxy')):
-                errors.append(name+':missing-proxy-route')
-                continue
-            result=urlunsplit((parsed.scheme,parsed.netloc,parsed.path,urlencode(q),'') )
-            return result,name
-        except (ValueError,TypeError) as exc:
-            errors.append(name+':'+type(exc).__name__)
-    raise RuntimeError('No image-compatible local proxy URL: '+', '.join(errors)[:180])
+    for name,fn in (
+        ('dict',lambda:self.getProxyUrl(params)),
+        ('local',lambda:self.getProxyUrl(local=True)),
+        ('plain',lambda:self.getProxyUrl()),
+    ):
+        try:candidates.append((name,fn()))
+        except Exception as e:errors.append(name+':'+type(e).__name__)
+    def supported(val):
+        if not isinstance(val,str):return False
+        if val.startswith('proxy://'):return val.startswith('proxy://do=py')
+        p=urlsplit(val)
+        try:port=p.port
+        except ValueError:return False
+        return (p.scheme in ('http','https') and p.hostname in
+                ('127.0.0.1','localhost','::1') and bool(port) and
+                (p.path.endswith('/proxy') or 'do=py' in p.query))
+    # Use real loopback URLs whenever possible; retain R8 proxy:// fallback.
+    candidates.sort(key=lambda a:0 if isinstance(a[1],str) and
+                    a[1].startswith(('http://','https://')) else 1)
+    for name,val in candidates:
+        if not supported(val):continue
+        q=val[len('proxy://'):] if val.startswith('proxy://') else urlsplit(val).query
+        q=q.split('?',1)[-1]
+        got=parse_qs(q)
+        if all(str(got.get(k,[''])[0])==str(v) for k,v in params.items()):
+            return val,name
+        if 'type' in got or 'u' in got:continue
+        sep='&' if ('?' in val or val.startswith('proxy://') and '=' in val) else '?'
+        return val+sep+urlencode(params),name+'+append'
+    raise RuntimeError('No valid poster proxy route: '+', '.join(errors)[:160])
 def _zg_poster_proxy_url(self,url):
     if not url or not _zg_poster_url_ok(url):
         return url
