@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Zhenguo R4 native Android bridge (run locally on ARM64 Android / Termux).
+"""Zhenguo R3 native Android bridge (run locally on ARM64 Android / Termux).
 
 Only binds to Android localhost. With USB debugging enabled on the phone, run
 on Windows: adb forward tcp:39128 tcp:39128
@@ -22,7 +22,7 @@ def load_core():
     module=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     if not module._is_android_arm64():
-        raise SystemExit('此服務需在真正的 64 位元 Android ARM64 Python 執行：%s / %s / %d 位元'%(sys.platform,platform.machine(),module._python_bits()))
+        raise SystemExit('此服務需在真正的 Android ARM64 Python 執行：%s / %s'%(sys.platform,platform.machine()))
     return module
 
 class Handler(BaseHTTPRequestHandler):
@@ -39,7 +39,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
     def do_GET(self):
         if self.path!='/health':return self.respond(404,{'ok':False,'error':'not found'})
-        return self.respond(200,{'ok':True,'platform':sys.platform,'machine':platform.machine(),'bits':self.core._python_bits()})
+        return self.respond(200,{'ok':True,'platform':sys.platform,'machine':platform.machine()})
     def do_POST(self):
         if self.path!='/api':return self.respond(404,{'ok':False,'error':'not found'})
         try:

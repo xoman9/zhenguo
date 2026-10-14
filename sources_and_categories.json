@@ -7,10 +7,7 @@
     "This offline APK has no complete source-to-category ID table; exact server categories need ARM64 runtime testing.",
     "Native authorization and TLS checks are preserved.",
     "wangguo absent from the selected core and intentionally excluded.",
-    "R3: huaguo/wangguo hidden/removed as requested; local ADB Android bridge for non-ARM64 Python loaders",
-    "R4: ARMv8 bitness checked via ctypes.sizeof(void*), Android sys.platform linux detected via Android OS markers.",
-    "R5: huangdou site removed (member-only in user test); do not change other huangguo providers or native SO.",
-    "R5: when each station opens, first attempt native categories, then catalog response category metadata; cache only native-returned category IDs. No static inference of category/provider mapping from Go string pool."
+    "R3: huaguo/wangguo hidden/removed as requested; local ADB Android bridge for non-ARM64 Python loaders"
   ],
   "sites": [
     {
@@ -23,6 +20,21 @@
         {
           "name": "全部片庫",
           "id": "hongguo",
+          "status": "base route"
+        }
+      ],
+      "playback": "requires Android online resolve and per-episode authorization"
+    },
+    {
+      "source": "huangdou",
+      "name": "黃豆",
+      "evidence": "method",
+      "binary_literal": true,
+      "catalog": "requires Android online check",
+      "categories": [
+        {
+          "name": "全部片庫",
+          "id": "huangdou",
           "status": "base route"
         }
       ],

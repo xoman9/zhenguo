@@ -1,9 +1,10 @@
 {
   "package": "zhenguo",
-  "version": "R5",
-  "note": "54 independent sources; huangdou removed; extract live native category IDs on station entry (no synthetic category mapping).",
+  "version": "R3",
+  "note": "Chinese names retained; Android native mode or local ADB bridge for Windows Python runners.",
   "sources": {
     "hongguo": "紅果.py",
+    "huangdou": "黃豆.py",
     "cloudfront": "黃果（Cloudfront）.py",
     "huangguoai": "黃果AI.py",
     "huangguo-video": "黃果(Video).py",
@@ -60,6 +61,7 @@
   },
   "legacy_ascii_paths": [
     "py/hongguo.py",
+    "py/huangdou.py",
     "py/cloudfront.py",
     "py/huangguoai.py",
     "py/huangguo-video.py",
