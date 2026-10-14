@@ -257,6 +257,269 @@ def _r16_has_more(d):
 
 _R16_TOPIC_PAIRS = (('影集', 'series'), ('影片', 'video'))
 
+# Huangguo-only playback support sourced from the current online Red FFmpeg class.
+import struct
+
+_R17_FF_MANIFEST = {
+    'libavutil.so':(554968,'dab25386eec7b7f79adf14bfaf504b97a7464ef3f6092000c8d20b002aa1c650'),
+    'libswresample.so':(72424,'160c0f7ab6eba27b01489085c5eac9354d496f41ef53162858aea2326f7f0558'),
+    'libavcodec.so':(11749360,'979ee763830e7c9258012070287721cb69e54a4baca742c1ecdcc194bfbd65fe'),
+    'libavformat.so':(2186576,'f4edb19fe8ccab6479564d2937931d27c17abe06f0a759b38d2eada1ad26f954'),
+    'libswscale.so':(536080,'ebece4556b6434312ad898e15677b09509051459d30f573ebc283f424a60ed43'),
+    'libavfilter.so':(3158088,'5c4478e725d9c7aa66f9d2d96787eb1050135907a1b6ad7f5dc9c50ed3f3783f'),
+    'libavdevice.so':(55440,'8b437cdf64f75e7028f4dd58da9a24aed9216f4f23581cf5ee6daa99077c0a6f'),
+    'libffmpegkit.so':(463848,'05215cfb15a88ef25b84c5defa6523f7d8c13fcc54e461401556d0fe199634d5'),
+}
+_R17_NAMES={
+    'libavutil.so':'libqjutil.so','libswresample.so':'libqjresample.so',
+    'libavcodec.so':'libqjcodec.so','libavformat.so':'libqjformat.so',
+    'libswscale.so':'libqjscale.so','libavfilter.so':'libqjfilter.so',
+    'libavdevice.so':'libqjdevice.so','libffmpegkit.so':'libqjmpegkit.so',
+}
+assert all(len(k)==len(v) for k,v in _R17_NAMES.items())
+_R17_SOURCE_ROOT='https://gitlab.com/xoman9/oktv/-/raw/main/native/arm64-v8a/'
+
+def _r17_hexkey(v):
+    if isinstance(v,bytes) and len(v)==16:return v.hex()
+    if not isinstance(v,str):return ''
+    v=v.strip().replace('-','').replace(':','').replace(' ','')
+    if re.fullmatch(r'[0-9a-fA-F]{32}',v):return v.lower()
+    try:
+        value=base64.urlsafe_b64decode(v+'='*((-len(v))%4))
+        if len(value)==16:return value.hex()
+    except Exception:pass
+    return ''
+
+def _r17_patch_elf(binary):
+    """Rename ONLY arm64 .dynstr dependency names, never unrelated text/code."""
+    b=bytearray(binary)
+    if len(b)<64 or b[:6]!=b'\x7fELF\x02\x01' or struct.unpack_from('<H',b,18)[0]!=183:
+        raise RuntimeError('FFmpeg 相依檔案非 arm64 ELF64')
+    shoff=struct.unpack_from('<Q',b,40)[0]
+    ents,num,idx=struct.unpack_from('<HHH',b,58)
+    if not shoff or ents<64 or not num or idx>=num or shoff+ents*num>len(b):
+        raise RuntimeError('FFmpeg ELF section header 格式錯誤')
+    def section(i):
+        pos=shoff+i*ents
+        return (struct.unpack_from('<I',b,pos)[0],struct.unpack_from('<I',b,pos+4)[0],
+                struct.unpack_from('<Q',b,pos+24)[0],struct.unpack_from('<Q',b,pos+32)[0])
+    _,_,no,nl=section(idx)
+    if no+nl>len(b):raise RuntimeError('ELF section names 越界')
+    names=bytes(b[no:no+nl]); dyn=None
+    for i in range(num):
+        nameoff,typ,off,sz=section(i)
+        if nameoff>=len(names):continue
+        end=names.find(b'\0',nameoff)
+        if end<0:continue
+        if names[nameoff:end]==b'.dynstr' and typ==3:dyn=(off,sz);break
+    if not dyn or dyn[0]+dyn[1]>len(b):raise RuntimeError('FFmpeg ELF 找不到 dynstr')
+    off,sz=dyn; area=bytes(b[off:off+sz]);changes=0
+    for old,new in _R17_NAMES.items():
+        x,y=old.encode()+b'\0',new.encode()+b'\0'
+        count=area.count(x)
+        if count:area=area.replace(x,y);changes+=count
+    if not changes:raise RuntimeError('FFmpeg .dynstr 無可驗證的相依名稱')
+    b[off:off+sz]=area
+    return bytes(b)
+
+class _R17FFmpeg:
+    ORDER=('libavutil.so','libswresample.so','libavcodec.so','libavformat.so',
+           'libswscale.so','libavfilter.so','libavdevice.so','libffmpegkit.so')
+    def __init__(self):
+        self.lock=threading.RLock()
+        self.fn=None
+        self.handles=[]
+        self.path=os.path.join(_cache_dir(),'huangguovideo_r18_ffmpeg')
+    def _get(self,name):
+        size,sha=_R17_FF_MANIFEST[name]
+        os.makedirs(self.path,exist_ok=True)
+        p=os.path.join(self.path,name)
+        if _matches_r17(p,size,sha):return p
+        tmp=p+'.part'
+        try:
+            url=_R17_SOURCE_ROOT+name
+            req=Request(url,headers={'User-Agent':'zhenguo/0.2.248-R17'})
+            hasher=hashlib.sha256();got=0
+            with urlopen(req,timeout=50) as response,open(tmp,'wb') as stream:
+                if urlparse(response.geturl()).scheme!='https':
+                    raise RuntimeError('FFmpeg SO 下載轉址非 HTTPS')
+                while True:
+                    block=response.read(1024*1024)
+                    if not block:break
+                    got+=len(block)
+                    if got>size:raise RuntimeError('FFmpeg SO 大小超過限制')
+                    hasher.update(block);stream.write(block)
+            if got!=size or hasher.hexdigest()!=sha:
+                raise RuntimeError('FFmpeg SO 校驗不符: '+name)
+            os.chmod(tmp,0o500);os.replace(tmp,p)
+        finally:
+            try:os.remove(tmp)
+            except OSError:pass
+        return p
+    def load(self):
+        if self.fn:return
+        with self.lock:
+            if self.fn:return
+            if not _is_android_arm64():raise RuntimeError('FFmpeg 解密只支援 Android ARM64')
+            # Use the original zhenguo C++ shared library that native core loaded.
+            _load_native()
+            paths={name:self._get(name) for name in self.ORDER}
+            isolated=os.path.join(self.path,'isolated')
+            os.makedirs(isolated,exist_ok=True)
+            ordered=[]
+            for name in self.ORDER:
+                data=_r17_patch_elf(open(paths[name],'rb').read())
+                target=os.path.join(isolated,_R17_NAMES[name]);h=hashlib.sha256(data).hexdigest()
+                if not _matches_r17(target,len(data),h):
+                    tmp=target+'.tmp'
+                    try:
+                        with open(tmp,'wb') as f:f.write(data)
+                        os.chmod(tmp,0o500);os.replace(tmp,target)
+                    finally:
+                        try:os.remove(tmp)
+                        except OSError:pass
+                ordered.append(target)
+            libs=[ctypes.CDLL(p,mode=getattr(ctypes,'RTLD_GLOBAL',0)) for p in ordered]
+            fn=libs[-1].ffmpeg_execute
+            fn.argtypes=[ctypes.c_int,ctypes.POINTER(ctypes.c_char_p)]
+            fn.restype=ctypes.c_int
+            self.handles=libs;self.fn=fn
+    def decrypt(self,url,key,headers,ref,streaming_notify=None):
+        key=_r17_hexkey(key)
+        if not key:raise RuntimeError('原生 CENC key 格式錯誤，無法進入 MPV')
+        with self.lock:
+            root=os.path.join(self.path,'clear_mp4')
+            os.makedirs(root,exist_ok=True)
+            drama=ref.get('d') or {}; chapter=ref.get('c') or {}
+            fingerprint='|'.join([_string(drama,'source'),_string(drama,'sourceId','id'),
+                       _string(chapter,'sourceId','id','videoId','chapterId'),str(ref.get('i',0)),
+                       str(ref.get('r',0))])
+            if not _string(drama,'sourceId','id') and not _string(chapter,'sourceId','id','videoId','chapterId'):
+                fingerprint+='|'+str(url)
+            name=hashlib.sha256(fingerprint.encode('utf8')).hexdigest()[:32]+'.mp4'
+            final=os.path.join(root,name)
+            if os.path.isfile(final) and os.path.getsize(final)>256*1024:
+                os.utime(final,None)
+                if streaming_notify:streaming_notify(final)
+                return final
+            self.load()
+            tmp=final+'.tmp.mp4'
+            try:os.remove(tmp)
+            except OSError:pass
+            args=['ffmpeg','-hide_banner','-loglevel','error','-nostdin','-y','-decryption_key',key]
+            if not isinstance(headers,dict):headers={}
+            ua=str(headers.get('User-Agent') or headers.get('user-agent') or '')
+            if ua:args.extend(['-user_agent',ua])
+            pairs=[]
+            for k,v in headers.items():
+                k=str(k).strip();v=str(v).strip()
+                if k and v and '\r' not in k+v and '\n' not in k+v and k.lower() not in ('user-agent','range','host','content-length','connection'):
+                    pairs.append(k+': '+v)
+            if pairs:args.extend(['-headers','\r\n'.join(pairs)+'\r\n'])
+            args.extend(['-i',str(url),'-map','0:v?','-map','0:a?','-sn','-dn','-c','copy'])
+            if streaming_notify:
+                # Fragmented MP4 allows a nearby HTTP client to read completed
+                # fragments WHILE FFmpeg continues decrypting the rest of the
+                # episode. A plain MP4 needs final moov metadata and stalls.
+                args.extend(['-movflags','+frag_keyframe+empty_moov+default_base_moof',
+                             '-frag_duration','1000000','-flush_packets','1'])
+            args.extend(['-f','mp4',tmp])
+            argv=(ctypes.c_char_p*len(args))(*(a.encode('utf8') for a in args))
+            if streaming_notify:streaming_notify(tmp)
+            try:
+                rc=int(self.fn(len(args),argv))
+                if rc or not os.path.isfile(tmp) or os.path.getsize(tmp)<64*1024:
+                    raise RuntimeError('FFmpeg 解密失敗 rc='+str(rc))
+                os.replace(tmp,final)
+            finally:
+                try:os.remove(tmp)
+                except OSError:pass
+            # Trim oldest files to limit private app cache growth.
+            rows=[(os.path.getmtime(os.path.join(root,n)),os.path.getsize(os.path.join(root,n)),os.path.join(root,n))
+                  for n in os.listdir(root) if n.endswith('.mp4') and os.path.isfile(os.path.join(root,n))]
+            used=sum(x[1] for x in rows)
+            for _,sz,path in sorted(rows):
+                if used<=512*1024*1024:break
+                if path==final:continue
+                try:os.remove(path);used-=sz
+                except OSError:pass
+            return final
+
+def _matches_r17(p,size,sha):
+    try:
+        if os.stat(p).st_size!=size:return False
+        h=hashlib.sha256()
+        with open(p,'rb') as f:
+            for block in iter(lambda:f.read(1024*1024),b''):h.update(block)
+        return h.hexdigest()==sha
+    except OSError:return False
+
+_ZG_FFMPEG=_R17FFmpeg()
+
+# R18 Huangguo-only playback bridge. Original native catalog/detail are unchanged.
+def _zg_r18_player(flag, packed, source):
+    global _SEQ
+    url=''; key=''
+    try:
+        dat=_unpack(packed)
+        if not isinstance(dat,dict) or not isinstance(dat.get('d'),dict) or not isinstance(dat.get('c'),dict):
+            raise RuntimeError('集數資料格式不符，請重新進入影片詳情')
+        route=int(dat.get('r',0))
+        if str(flag or '').startswith('線路'):
+            try:route=int(str(flag)[2:])-1
+            except (ValueError,TypeError):pass
+        route=max(0,min(9,route))
+        with _SYNC:
+            now=getattr(time,'time_ns',None)
+            _SEQ=max(_SEQ+1,now() if callable(now) else int(time.time()*1000000000))
+            seq=_SEQ
+        req={'action':'resolve','source':_string(dat['d'],'source') or source,
+             'drama':dat['d'],'chapter':dat['c'],'index':int(dat['i']),
+             'quality':0,'route':route,'sequence':seq}
+        started=time.monotonic()
+        try:
+            data=_native(req)
+        except Exception as first:
+            if 'context canceled' in str(first).lower() and time.monotonic()-started<2:
+                with _SYNC:
+                    now=getattr(time,'time_ns',None)
+                    _SEQ=max(_SEQ+1,now() if callable(now) else int(time.time()*1000000000))
+                    req['sequence']=_SEQ
+                data=_native(req)
+            else:raise
+        if not isinstance(data,dict):raise RuntimeError('原生 resolve 無資料')
+        count=data.get('routeCount')
+        if count is not None:
+            try:
+                if route>=int(count):raise RuntimeError('原生只有 %s 條線路'%count)
+            except (TypeError,ValueError):pass
+        url=str(data.get('url') or '').strip()
+        if not url.startswith(('https://','http://')):
+            raise RuntimeError('原生 resolve 未提供合法播放網址（不使用假集數或跨站片源）')
+        headers=data.get('headers') or {}
+        if not isinstance(headers,dict):headers={}
+        headers={str(k):str(v) for k,v in headers.items() if isinstance(k,str)
+                 and isinstance(v,(str,int,float)) and '\r' not in str(k)+str(v)
+                 and '\n' not in str(k)+str(v)}
+        key=data.get('decryptionKey') or data.get('key') or ''
+        if key:
+            # Cache key must include the line actually selected by the user.
+            dat['r']=route
+            # Use native-provided key only. Do not invent/decrypt protected content.
+            path=_ZG_FFMPEG.decrypt(url,key,headers,dat)
+            return {'parse':0,'url':'file://'+path,'header':{},'format':'video/mp4'}
+        result={'parse':0,'url':url,'header':headers}
+        suffix=urlparse(url).path.lower()
+        if suffix.endswith(('.mp4','.m4v','.mov')):result['format']='video/mp4'
+        elif suffix.endswith('.m3u8'):result['format']='application/x-mpegURL'
+        elif suffix.endswith('.mpd'):result['format']='application/dash+xml'
+        return result
+    except Exception as e:
+        msg=str(e)
+        if url:msg=msg.replace(url,'[URL]')
+        if key:msg=msg.replace(str(key),'[KEY]')
+        return {'parse':1,'url':'','header':{},'msg':str(source)+' R18 播放解析失敗：'+msg[:300]}
+
 class Spider(BaseSpider):
     def __init__(self):
         self.source=SOURCE
@@ -587,28 +850,7 @@ class Spider(BaseSpider):
         p=str(id or '')
         if not p.startswith('ZGP.'):
             return {'parse':1,'url':'','msg':'非 zhenguo 原生集數 ID'}
-        global _SEQ
-        try:
-            dat=_unpack(p[4:]);r=int(dat.get('r',0))
-            if str(flag or '').startswith('線路'):
-                try:r=int(str(flag)[2:])-1
-                except Exception:pass
-            with _SYNC:
-                _SEQ=max(_SEQ+1,int(time.time()*1000000))
-                seq=_SEQ
-            req={'action':'resolve','source':_string(dat['d'],'source') or SOURCE,'drama':dat['d'],
-                 'chapter':dat['c'],'index':int(dat['i']),
-                 'quality':0,'route':r,'sequence':seq}
-            data=_native(req)
-            if not isinstance(data,dict):raise RuntimeError('resolve 無有效回傳內容')
-            url=str(data.get('url') or '')
-            if not url.startswith(('https://','http://')):
-                raise RuntimeError('原生核心未提供合法播放網址，不用試看補正片')
-            headers=data.get('headers') or {}
-            if not isinstance(headers,dict):headers={}
-            return {'parse':0,'url':url,'header':headers}
-        except Exception as e:
-            return {'parse':1,'url':'','header':{},'msg':'zhenguo '+SOURCE+' 原生 resolve：'+str(e)[:500]}
+        return _zg_r18_player(flag,p[4:],SOURCE)
     def searchContent(self,key,quick=False,pg='1'):
         try:
             page=max(1,int(pg or 1))
