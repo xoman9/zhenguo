@@ -362,6 +362,7 @@ def _poster_diagnostic(self):
         lines.append('補圖計數：'+json.dumps(_POSTER_METRICS,ensure_ascii=False))
         lines.append('HTTP 200+JPEG/PNG/WebP 仍空白：檢查播放器圖片載入；HEIC/AVIF 應轉格式。403/404/TLS 請先修正來源驗證或網址。')
     except Exception as e:lines.append('原生圖片診斷失敗：'+str(e)[:220])
+    lines.append('代理統計：'+json.dumps(_ZG_COVER_COUNTS,ensure_ascii=False))
     return '\n'.join(lines)
 
 
@@ -451,52 +452,40 @@ def _zg_decode_poster_ref(payload):
     return url if _zg_poster_url_ok(url) else ''
 
 def _zg_proxy_url_with_params(self, params):
-    """Accommodate both Python Spider getProxyUrl(local=True) and newer
-    getProxyUrl(params) host signatures; NEVER return a URL missing params.
+    """Prefer real, loopback HTTP URLs that image loaders can fetch.
 
-    Some FongMi forks return a prefix like http://127.0.0.1:9978/proxy?do=py
-    or proxy://do=py. Other forks accept a dict and build the full URL.
+    Do not invent a port, and do not return a proxy:// URI as an image link.
     """
-    from urllib.parse import urlencode, urlsplit, parse_qs
+    from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+    methods=(('dict', lambda: self.getProxyUrl(params)),
+             ('local', lambda: self.getProxyUrl(local=True)),
+             ('plain', lambda: self.getProxyUrl()))
     errors=[]
-    candidates=[]
-    try:
-        base=self.getProxyUrl()
-        candidates.append(('base-noargs',base))
-    except Exception as exc:
-        errors.append('base-noargs:'+type(exc).__name__+':'+str(exc)[:80])
-    try:
-        full=self.getProxyUrl(params)
-        candidates.append(('dict',full))
-    except Exception as exc:
-        errors.append('dict:'+type(exc).__name__+':'+str(exc)[:80])
-    for mode,val in candidates:
-        if not isinstance(val,str) or not val.strip():
+    for name,invoke in methods:
+        try:
+            base=invoke()
+        except Exception as exc:
+            errors.append(name+':'+type(exc).__name__)
             continue
-        val=val.strip()
-        if not (val.startswith('http://127.0.0.1:') or val.startswith('http://localhost:') or val.startswith('proxy://') or val.startswith('https://127.0.0.1:')):
-            errors.append(mode+':unsupported-base-url')
-            continue
-        if mode=='dict':
-            # Some implementations accept the dict but treat it as boolean
-            # local=True, silently ignoring the supplied parameters.
-            try:
-                parsed=urlsplit(val)
-                seen=parse_qs(parsed.query)
-                if parsed.scheme=='proxy' and not parsed.query:
-                    seen=parse_qs(val[len('proxy://'):])
-                if all(str(seen.get(k,[''])[0])==str(v) for k,v in params.items()):
-                    return val,mode
-            except Exception:
-                pass
-        # Append arguments to the base URL in either its standard HTTP
-        # or legacy proxy://do=py form.  Do not duplicate the payload.
-        sep='&' if ('?' in val or val.startswith('proxy://') and '=' in val) else '?'
-        url=val+sep+urlencode(params)
-        if all((k+'=') in url for k in ('type','u')):
-            return url,mode+'+append'
-    raise RuntimeError('getProxyUrl 無可用的參數網址: '+' | '.join(errors)[:260])
-
+        if not isinstance(base,str):continue
+        base=base.strip()
+        try:
+            parsed=urlsplit(base)
+            if parsed.scheme not in ('http','https') or parsed.hostname not in ('127.0.0.1','localhost','::1'):
+                errors.append(name+':not-http-loopback')
+                continue
+            # Preserve routing arguments like do=py, but force type/u to the
+            # current poster request (some hosts silently discard getProxyUrl(dict)).
+            q=dict(parse_qsl(parsed.query, keep_blank_values=True))
+            q.update({str(k):str(v) for k,v in params.items()})
+            if not ('do' in q or 'type' in q and 'u' in q and parsed.path.endswith('/proxy')):
+                errors.append(name+':missing-proxy-route')
+                continue
+            result=urlunsplit((parsed.scheme,parsed.netloc,parsed.path,urlencode(q),'') )
+            return result,name
+        except (ValueError,TypeError) as exc:
+            errors.append(name+':'+type(exc).__name__)
+    raise RuntimeError('No image-compatible local proxy URL: '+', '.join(errors)[:180])
 def _zg_poster_proxy_url(self,url):
     if not url or not _zg_poster_url_ok(url):
         return url

@@ -555,6 +555,8 @@ def _chapter_id(ch):
     return any(ch.get(k) not in (None,'',{},[]) for k in ('id','sourceId','chapterId','chapter_id','videoUrl','playUrl','url','episodeNo','episodeIndex','chapterNo','videoId'))
 
 
+_ZG_YEGUO_KNOWN_CATEGORIES = (('theme:7', '野果原创'), ('theme:8', '真人短剧'), ('theme:9', '魔改漫剧'), ('theme:10', '网红改编'), ('theme:11', 'PMV裸舞'), ('setting:23', '禁忌伦理'), ('setting:24', '职场反差'), ('setting:25', '改造调教'), ('setting:26', '出轨绿帽'), ('setting:27', '高H剧情'), ('setting:28', '后宫多人'), ('setting:29', '逆袭系统'), ('background:39', '校园'), ('background:40', '都市'), ('background:41', '年代'), ('background:43', '古代'), ('background:44', '玄幻'), ('background:45', '末世'), ('background:46', '灵异'), ('time:1', '7天内'), ('time:2', '14天内'), ('time:3', '30天内'), ('time:4', '90天内'), ('recommend:1', '最新'), ('recommend:2', '最热'))
+
 class Spider(BaseSpider):
     def __init__(self):
         self.source=SOURCE
@@ -575,16 +577,10 @@ class Spider(BaseSpider):
         return bool(re.search(r'\.(m3u8|mp4|mpd)(?:\?|$)',str(url or ''),re.I))
     def manualVideoCheck(self):return False
     def _verified_fallback_categories(self):
-        # Only entries previously obtained for THIS provider from the original APK's
-        # live catalog; never guess other providers' names or numeric IDs.
-        if SOURCE=='hongguo':
-            return [
-                {'id':'short_play','name':'真人劇'},
-                {'id':'comic_series','name':'漫劇'},
-                {'id':'ai_series','name':'AI劇'},
-            ]
-        return []
-
+        # Original-app category metadata fallback for UI.
+        # The source's own live catalog remains authoritative.
+        return [{'id': ident, 'name': name}
+                for ident, name in _ZG_YEGUO_KNOWN_CATEGORIES]
     def _categories_path(self):
         return os.path.join(_cache_dir(),'categories_'+SOURCE+'.json')
 
@@ -604,10 +600,13 @@ class Spider(BaseSpider):
         except (OSError,ValueError,TypeError):return []
 
     def _visible_categories(self):
-        # Use native response/cache first. The known red-fruit map can still show
-        # categories immediately after clearing TVBox cache or changing stations.
+        # Do not hide categories while SO initializes in background.
         rows=self._saved_categories()
-        return rows if rows else self._verified_fallback_categories()
+        known={x['id'] for x in rows}
+        for x in self._verified_fallback_categories():
+            if x['id'] not in known:
+                known.add(x['id']);rows.append(x)
+        return rows
 
     def _store_categories(self,obj):
         """Recover native source-scoped category objects, including nested data/list.
