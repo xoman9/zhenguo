@@ -1184,3 +1184,75 @@ class Spider(BaseSpider):
         if params and str(params.get('type','')) in ('zg-cover-r7','zg-cover-r8'):
             return _zg_cover_proxy(params)
         return [404,'text/plain','not implemented']
+
+# ZG_CATALOG_FAST_V1_BEGIN
+# Bounded native catalog cache. Does not change source requests, search, covers,
+# detail calls, media resolutions or poster encoding.
+import threading as _zg_fast_threading
+import time as _zg_fast_time
+from collections import OrderedDict as _zg_fast_ordered
+
+_ZG_FAST_LOCK = _zg_fast_threading.RLock()
+_ZG_FAST_CACHE = _zg_fast_ordered()
+_ZG_FAST_CACHE_SIZE = 8
+_ZG_FAST_CACHE_SECONDS = 75.0
+_ZG_FAST_ORIGINAL_CATALOG = Spider._native_catalog
+
+def _zg_fast_has_more(data):
+    value = data.get('hasMore', False)
+    if isinstance(value, str):
+        return value.strip().lower() in ('true', '1', 'yes')
+    return bool(value)
+
+def _zg_fast_copy(data):
+    # Callers may rebind dictionary fields. Protect the cache dictionary itself.
+    # Item objects are passed unchanged to preserve the original native metadata.
+    return dict(data)
+
+def _zg_fast_native_catalog(self, page=1, category='', query=''):
+    try:
+        page = max(1, int(page))
+    except (TypeError, ValueError):
+        page = 1
+    category = str(category or '')
+    query = str(query or '')
+    key = (page, category, query)
+    first_key = (1, category, query)
+    with _ZG_FAST_LOCK:
+        now = _zg_fast_time.monotonic()
+        # Expire old items (including the original catalog snapshots).
+        for oldkey, (expires, _) in list(_ZG_FAST_CACHE.items()):
+            if expires <= now:
+                _ZG_FAST_CACHE.pop(oldkey, None)
+        cached = _ZG_FAST_CACHE.get(key)
+        if cached is not None:
+            _ZG_FAST_CACHE.move_to_end(key)
+            return _zg_fast_copy(cached[1])
+        # If page 1 was conclusively a complete non-paginated snapshot,
+        # serve all later local windows without fetching the same huge list.
+        first = _ZG_FAST_CACHE.get(first_key) if page > 1 else None
+        if first is not None and first[1].get('_zg_fast_snapshot', False):
+            _ZG_FAST_CACHE.move_to_end(first_key)
+            return _zg_fast_copy(first[1])
+        # Lock coalesces simultaneous identical requests; original implementation
+        # serializes all native calls under its own native RLock anyway.
+        result = _ZG_FAST_ORIGINAL_CATALOG(self, page, category, query)
+        if not isinstance(result, dict):
+            return result
+        items = result.get('items')
+        if not isinstance(items, list):
+            return result
+        # Do not cache explicit errors or empty pages: avoid stale blank categories.
+        if result.get('error') or result.get('msg') or not items:
+            return result
+        data = _zg_fast_copy(result)
+        if page == 1 and len(items) > 300 and not _zg_fast_has_more(result):
+            data['_zg_fast_snapshot'] = True
+        _ZG_FAST_CACHE[key] = (now + _ZG_FAST_CACHE_SECONDS, data)
+        _ZG_FAST_CACHE.move_to_end(key)
+        while len(_ZG_FAST_CACHE) > _ZG_FAST_CACHE_SIZE:
+            _ZG_FAST_CACHE.popitem(last=False)
+        return _zg_fast_copy(data)
+
+Spider._native_catalog = _zg_fast_native_catalog
+# ZG_CATALOG_FAST_V1_END

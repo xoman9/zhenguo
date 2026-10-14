@@ -43,16 +43,6 @@
       "ext": "source=huangguo-video"
     },
     {
-      "key": "zhenguo_yeguo",
-      "name": "野果",
-      "type": 3,
-      "api": "https://gitlab.com/xoman9/zhenguo/-/raw/main/py/%E9%87%8E%E6%9E%9C_R13_R5%E5%88%86%E9%A1%9E_%E5%AE%89%E5%85%A8%E5%B0%81%E9%9D%A2_R15_%E5%88%86%E9%A1%9E%E6%81%A2%E5%BE%A9.py",
-      "searchable": 0,
-      "quickSearch": 0,
-      "filterable": 0,
-      "ext": "source=yeguo"
-    },
-    {
       "key": "zhenguo_yaguo",
       "name": "芽果",
       "type": 3,
