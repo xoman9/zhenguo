@@ -886,6 +886,98 @@ def _zg_r18_player(flag, packed, source):
         if key:msg=msg.replace(str(key),'[KEY]')
         return {'parse':1,'url':'','header':{},'msg':str(source)+' R18 播放解析失敗：'+msg[:300]}
 
+
+
+# HG3: Source-scoped resolver bridge and stage-based diagnostics.
+# No synthetic films, URLs, provider substitutions or bypassed TLS checks.
+def _zg_hg3_resolve(flag, token, expected_source):
+    global _SEQ
+    stage='decode'; current_url=''; decrypt_key=''; source=str(expected_source)
+    elapsed=[]
+    def log(stage,detail):
+        # Never include URLs, headers, auth cookies or decryption material.
+        line='[ZG-HG3] source=%s stage=%s %s' % (source,stage,str(detail)[:180])
+        try:print(line,flush=True)
+        except Exception:pass
+    try:
+        dat=_unpack(token)
+        if not isinstance(dat,dict) or not isinstance(dat.get('d'),dict) or not isinstance(dat.get('c'),dict):
+            raise RuntimeError('Invalid episode payload. Re-enter the drama detail')
+        source=_string(dat['d'],'source') or str(expected_source)
+        # Do not redirect a provider to another station.
+        if source!=expected_source and not source.startswith(expected_source+'-'):
+            raise RuntimeError('Episode source does not match station')
+        route=int(dat.get('r',0))
+        if str(flag or '').startswith('線路'):
+            try:route=int(str(flag)[2:])-1
+            except (ValueError,TypeError):pass
+        route=max(0,min(9,route))
+        req={'action':'resolve','source':source,'drama':dat['d'], 'chapter':dat['c'],
+             'index':int(dat['i']), 'quality':0,'route':route,'sequence':0}
+        stage='native_resolve'
+        data=None
+        for attempt in range(1,3):
+            with _SYNC:
+                t_ns=getattr(time,'time_ns',None)
+                _SEQ=max(_SEQ+1,t_ns() if callable(t_ns) else int(time.time()*1000000000))
+                req['sequence']=_SEQ
+            t0=time.monotonic()
+            try:
+                data=_native(req)
+                ms=round((time.monotonic()-t0)*1000)
+                log('native_resolve','attempt=%d elapsed_ms=%d result=%s' % (attempt,ms,type(data).__name__))
+                break
+            except Exception as e:
+                ms=round((time.monotonic()-t0)*1000)
+                reason=str(e)
+                # Retry only cancellation errors, at most once. A late
+                # context cancellation may reflect an upstream timeout.
+                log('native_resolve','attempt=%d elapsed_ms=%d error=%s' % (attempt,ms,type(e).__name__))
+                if attempt==2 or 'context canceled' not in reason.lower():
+                    raise RuntimeError('native resolve failed (%d ms): %s' % (ms,reason[:140]))
+                time.sleep(0.4)
+        if not isinstance(data,dict):raise RuntimeError('Native resolve did not return a mapping')
+        # The native response is authoritative. Never invent a playback URL.
+        stage='native_response'
+        current_url=str(data.get('url') or '').strip()
+        if not current_url.startswith(('http://','https://')):
+            raise RuntimeError('Native resolve did not supply a valid video URL')
+        headers=data.get('headers') or {}
+        if not isinstance(headers,dict):headers={}
+        headers={str(k):str(v) for k,v in headers.items()
+                 if isinstance(k,str) and isinstance(v,(str,int,float))
+                 and not any(x in k+str(v) for x in ('\r','\n'))}
+        decrypt_key=data.get('decryptionKey') or data.get('key') or ''
+        if decrypt_key:
+            stage='ffmpeg_decrypt'
+            dat['r']=route
+            if '_ZG_FFMPEG' not in globals():
+                raise RuntimeError('No verified FFmpeg bridge in this provider')
+            t0=time.monotonic()
+            path=_ZG_FFMPEG.decrypt(current_url,decrypt_key,headers,dat)
+            if not os.path.isfile(path) or os.path.getsize(path)<1024:
+                raise RuntimeError('FFmpeg did not generate a valid local file')
+            log('ffmpeg_decrypt','elapsed_ms=%d mp4_bytes=%d' %
+                (round((time.monotonic()-t0)*1000),os.path.getsize(path)))
+            return {'parse':0,'url':'file://'+path,'header':{},'format':'video/mp4'}
+        stage='player_handoff'
+        ans={'parse':0,'url':current_url,'header':headers}
+        ext=urlparse(current_url).path.lower()
+        if ext.endswith(('.mp4','.m4v','.mov')):ans['format']='video/mp4'
+        elif ext.endswith('.m3u8'):ans['format']='application/x-mpegURL'
+        elif ext.endswith('.mpd'):ans['format']='application/dash+xml'
+        log('player_handoff','format=%s has_headers=%s' % (ans.get('format','auto'),bool(headers)))
+        return ans
+    except Exception as e:
+        detail=str(e)
+        # Native details may contain provider URLs; redact credentials.
+        if current_url:detail=detail.replace(current_url,'[URL]')
+        if decrypt_key:detail=detail.replace(str(decrypt_key),'[KEY]')
+        # Errors are shown in the app, making failure stage visible.
+        log(stage,'failed_type='+type(e).__name__)
+        return {'parse':1,'url':'','header':{},
+                'msg':'%s HG3 %s: %s'%(expected_source,stage,detail[:230])}
+
 class Spider(BaseSpider):
     def __init__(self):
         self.source=SOURCE
@@ -1230,8 +1322,8 @@ class Spider(BaseSpider):
     def playerContent(self,flag,id,vipFlags):
         p=str(id or '')
         if not p.startswith('ZGP.'):
-            return {'parse':1,'url':'','msg':'非 zhenguo 原生集數 ID'}
-        return _zg_r18_player(flag,p[4:],SOURCE)
+            return {'parse':1,'url':'','msg':'Non-native episode ID: refresh details'}
+        return _zg_hg3_resolve(flag,p[4:],SOURCE)
     def searchContent(self,key,quick=False,pg='1'):
         try:
             page=max(1,int(pg or 1))
