@@ -382,20 +382,166 @@ def _zg_xor(buf):
 def _zg_jpeg_candidate(buf):
     return len(buf)>20 and buf[:3]==b'\xff\xd8\xff' and buf[-2:]==b'\xff\xd9'
 
+
+# ZG_HGAI_COVER_AES_XOR100_V24
+_ZG_AES_DEC = None
+
+def _zg_cover_magic(b):
+    return (
+        b.startswith((b'\xff\xd8\xff', b'\x89PNG\r\n\x1a\n',
+                      b'GIF87a', b'GIF89a')) or
+        (len(b) >= 12 and b[:4] == b'RIFF' and b[8:12] == b'WEBP')
+    )
+
+def _zg_aes_make_decoder(key):
+    def mul(a, b):
+        r = 0
+        for _ in range(8):
+            if b & 1:
+                r ^= a
+            a = ((a << 1) & 255) ^ (27 if a & 128 else 0)
+            b >>= 1
+        return r
+
+    def power(a, n):
+        r = 1
+        while n:
+            if n & 1:
+                r = mul(r, a)
+            a = mul(a, a)
+            n >>= 1
+        return r
+
+    def rot(a, n):
+        return ((a << n) | (a >> (8 - n))) & 255
+
+    sbox = []
+    inverse = [0] * 256
+    for i in range(256):
+        v = power(i, 254) if i else 0
+        v ^= rot(v, 1) ^ rot(v, 2) ^ rot(v, 3) ^ rot(v, 4) ^ 0x63
+        sbox.append(v)
+        inverse[v] = i
+
+    tables = {
+        n: [mul(i, n) for i in range(256)]
+        for n in (9, 11, 13, 14)
+    }
+    m9, m11, m13, m14 = (tables[n] for n in (9, 11, 13, 14))
+
+    words = list(key)
+    rcon = 1
+    while len(words) < 176:
+        t = words[-4:]
+        if len(words) % 16 == 0:
+            t = [sbox[t[1]], sbox[t[2]], sbox[t[3]], sbox[t[0]]]
+            t[0] ^= rcon
+            rcon = mul(rcon, 2)
+        for x in t:
+            words.append(words[-16] ^ x)
+
+    def decrypt(block):
+        s = list(block)
+
+        def addkey(r):
+            offset = r * 16
+            for i in range(16):
+                s[i] ^= words[offset + i]
+
+        def shift():
+            s[1], s[5], s[9], s[13] = s[13], s[1], s[5], s[9]
+            s[2], s[6], s[10], s[14] = s[10], s[14], s[2], s[6]
+            s[3], s[7], s[11], s[15] = s[7], s[11], s[15], s[3]
+
+        def substitute():
+            for i in range(16):
+                s[i] = inverse[s[i]]
+
+        def mix():
+            for i in range(0, 16, 4):
+                a, b, c, d = s[i:i + 4]
+                s[i] = m14[a] ^ m11[b] ^ m13[c] ^ m9[d]
+                s[i+1] = m9[a] ^ m14[b] ^ m11[c] ^ m13[d]
+                s[i+2] = m13[a] ^ m9[b] ^ m14[c] ^ m11[d]
+                s[i+3] = m11[a] ^ m13[b] ^ m9[c] ^ m14[d]
+
+        addkey(10)
+        for r in range(9, 0, -1):
+            shift()
+            substitute()
+            addkey(r)
+            mix()
+        shift()
+        substitute()
+        addkey(0)
+        return bytes(s)
+
+    return decrypt
+
+def _zg_aes_cover(raw):
+    global _ZG_AES_DEC
+    data = raw[16:] if raw.startswith(b'Salted__') else raw
+    if len(data) < 16:
+        return None
+
+    key = b'f5d965df75336270'
+    iv = b'97b60394abc2fbe1'
+
+    if _ZG_AES_DEC is None:
+        _ZG_AES_DEC = _zg_aes_make_decoder(key)
+
+    dec = _ZG_AES_DEC
+
+    first = bytes(a ^ b for a, b in zip(dec(data[:16]), iv))
+    if not _zg_cover_magic(first):
+        return None
+
+    padded = data + b'\x00' * ((-len(data)) % 16)
+    previous = iv
+    result = bytearray()
+
+    for i in range(0, len(padded), 16):
+        block = padded[i:i + 16]
+        plain = dec(block)
+        result.extend(a ^ b for a, b in zip(plain, previous))
+        previous = block
+
+    result = bytes(result[:len(data)])
+    n = result[-1] if result else 0
+    if 1 <= n <= 16 and result.endswith(bytes([n]) * n):
+        result = result[:-n]
+
+    return result if _zg_cover_magic(result) else None
+
 def _zg_deobfuscate_cover(raw):
-    if _zg_jpeg_candidate(raw):
-        return raw,'plain'
-    if len(raw)<20 or len(raw)>_ZG_COVER_MAX_BYTES:
-        raise ValueError('圖片長度不合法')
-    if _zg_xor(raw[:16])[:3]!=b'\xff\xd8\xff':
-        raise ValueError('未識別的來源圖片編碼，不會偽造 JPEG')
-    # The APK literal is a cyclic key; support both full-body XOR and a
-    # header-only obfuscation variant, but accept only JPEG with end marker.
-    full=_zg_xor(raw)
-    if _zg_jpeg_candidate(full):return full,'xor_all'
-    header=(_zg_xor(raw[:16])+raw[16:])
-    if _zg_jpeg_candidate(header):return header,'xor_header'
-    raise ValueError('XOR 還原後 JPEG 結尾不完整；請檢查回傳資料')
+    if _zg_cover_magic(raw):
+        return raw, 'plain'
+
+    if len(raw) < 20 or len(raw) > _ZG_COVER_MAX_BYTES:
+        raise ValueError('Invalid cover size')
+
+    # Original-compatible AES candidate.
+    result = _zg_aes_cover(raw)
+    if result is not None:
+        return result, 'aes_cbc'
+
+    # Preserve all supported XOR variants.
+    key = _ZG_COVER_XOR_KEY
+    for count, method in (
+        (100, 'xor100'),
+        (16, 'xor_header'),
+        (len(raw), 'xor_all')
+    ):
+        result = bytes(
+            (value ^ key[i % len(key)]) if i < count else value
+            for i, value in enumerate(raw)
+        )
+        if _zg_cover_magic(result):
+            return result, method
+
+    raise ValueError(
+        'Unknown cover encoding: AES/XOR100/XOR16/XORall failed'
+    )
 
 def _zg_poster_url_ok(url):
     import ipaddress
@@ -492,7 +638,7 @@ def _zg_poster_proxy_url(self,url):
         return url
     import base64,zlib
     encoded=base64.urlsafe_b64encode(zlib.compress(url.encode('utf8'),9)).decode('ascii').rstrip('=')
-    params={'type':'zg-cover-r12','u':encoded}
+    params={'type':'zg-cover-r24','u':encoded}
     try:
         proxy,mode=_zg_proxy_url_with_params(self,params)
         _ZG_COVER_COUNTS['proxied']+=1
@@ -1327,7 +1473,7 @@ class Spider(BaseSpider):
             return {'list':out,'page':page,'pagecount':page+int(bool(data.get('hasMore'))),'limit':len(out),'total':len(out)}
         except Exception as e:return {'list':[],'page':1,'pagecount':1,'limit':0,'total':0,'msg':str(e)[:200]}
     def localProxy(self,params):
-        if params and str(params.get('type','')) in ('zg-cover-r7','zg-cover-r8','zg-cover-r12'):
+        if params and str(params.get('type','')) in ('zg-cover-r7','zg-cover-r8','zg-cover-r12','zg-cover-r24'):
             try:return _zg_cover_proxy(params)
             except Exception as exc:return _zg_fail_image('localProxy '+type(exc).__name__)
         return [404,'text/plain','not implemented']
