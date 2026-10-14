@@ -600,45 +600,58 @@ def _zg_decode_poster_ref(payload):
 
 # ZG_HGAI_PROXY_R8_COMPAT_V2
 def _zg_proxy_url_with_params(self, params):
-    from urllib.parse import urlsplit, parse_qs, urlencode
-    candidates=[]
+    """Accommodate both Python Spider getProxyUrl(local=True) and newer
+    getProxyUrl(params) host signatures; NEVER return a URL missing params.
+
+    Some FongMi forks return a prefix like http://127.0.0.1:9978/proxy?do=py
+    or proxy://do=py. Other forks accept a dict and build the full URL.
+    """
+    from urllib.parse import urlencode, urlsplit, parse_qs
     errors=[]
-    for name,fn in (
-        ('dict',lambda:self.getProxyUrl(params)),
-        ('local',lambda:self.getProxyUrl(local=True)),
-        ('plain',lambda:self.getProxyUrl()),
-    ):
-        try:candidates.append((name,fn()))
-        except Exception as e:errors.append(name+':'+type(e).__name__)
-    def supported(val):
-        if not isinstance(val,str):return False
-        if val.startswith('proxy://'):return val.startswith('proxy://do=py')
-        p=urlsplit(val)
-        try:port=p.port
-        except ValueError:return False
-        return (p.scheme in ('http','https') and p.hostname in
-                ('127.0.0.1','localhost','::1') and bool(port) and
-                (p.path.endswith('/proxy') or 'do=py' in p.query))
-    # Use real loopback URLs whenever possible; retain R8 proxy:// fallback.
-    candidates.sort(key=lambda a:0 if isinstance(a[1],str) and
-                    a[1].startswith(('http://','https://')) else 1)
-    for name,val in candidates:
-        if not supported(val):continue
-        q=val[len('proxy://'):] if val.startswith('proxy://') else urlsplit(val).query
-        q=q.split('?',1)[-1]
-        got=parse_qs(q)
-        if all(str(got.get(k,[''])[0])==str(v) for k,v in params.items()):
-            return val,name
-        if 'type' in got or 'u' in got:continue
+    candidates=[]
+    try:
+        base=self.getProxyUrl()
+        candidates.append(('base-noargs',base))
+    except Exception as exc:
+        errors.append('base-noargs:'+type(exc).__name__+':'+str(exc)[:80])
+    try:
+        full=self.getProxyUrl(params)
+        candidates.append(('dict',full))
+    except Exception as exc:
+        errors.append('dict:'+type(exc).__name__+':'+str(exc)[:80])
+    for mode,val in candidates:
+        if not isinstance(val,str) or not val.strip():
+            continue
+        val=val.strip()
+        if not (val.startswith('http://127.0.0.1:') or val.startswith('http://localhost:') or val.startswith('proxy://') or val.startswith('https://127.0.0.1:')):
+            errors.append(mode+':unsupported-base-url')
+            continue
+        if mode=='dict':
+            # Some implementations accept the dict but treat it as boolean
+            # local=True, silently ignoring the supplied parameters.
+            try:
+                parsed=urlsplit(val)
+                seen=parse_qs(parsed.query)
+                if parsed.scheme=='proxy' and not parsed.query:
+                    seen=parse_qs(val[len('proxy://'):])
+                if all(str(seen.get(k,[''])[0])==str(v) for k,v in params.items()):
+                    return val,mode
+            except Exception:
+                pass
+        # Append arguments to the base URL in either its standard HTTP
+        # or legacy proxy://do=py form.  Do not duplicate the payload.
         sep='&' if ('?' in val or val.startswith('proxy://') and '=' in val) else '?'
-        return val+sep+urlencode(params),name+'+append'
-    raise RuntimeError('No valid poster proxy route: '+', '.join(errors)[:160])
+        url=val+sep+urlencode(params)
+        if all((k+'=') in url for k in ('type','u')):
+            return url,mode+'+append'
+    raise RuntimeError('getProxyUrl 無可用的參數網址: '+' | '.join(errors)[:260])
+
 def _zg_poster_proxy_url(self,url):
     if not url or not _zg_poster_url_ok(url):
         return url
     import base64,zlib
     encoded=base64.urlsafe_b64encode(zlib.compress(url.encode('utf8'),9)).decode('ascii').rstrip('=')
-    params={'type':'zg-cover-r24','u':encoded}
+    params={'type':'zg-cover-r25','u':encoded}
     try:
         proxy,mode=_zg_proxy_url_with_params(self,params)
         _ZG_COVER_COUNTS['proxied']+=1
@@ -657,22 +670,55 @@ _ZG_SAFE_PNG = bytes.fromhex('89504e470d0a1a0a0000000d49484452000000010000000108
 _ZG_COVER_COUNTS.setdefault('last_error', '')
 
 def _zg_poster_response(raw, method):
-    if raw.startswith(b'\xff\xd8\xff') and len(raw) > 20:
-        return [200,'image/jpeg',raw,{'Cache-Control':'private, max-age=1800'}]
-    if raw.startswith(b'\x89PNG\r\n\x1a\n'):
-        return [200,'image/png',raw,{'Cache-Control':'private, max-age=1800'}]
-    if raw.startswith((b'GIF87a',b'GIF89a')):
-        return [200,'image/gif',raw,{'Cache-Control':'private, max-age=1800'}]
-    if len(raw)>=12 and raw[:4]==b'RIFF' and raw[8:12]==b'WEBP':
-        return [200,'image/webp',raw,{'Cache-Control':'private, max-age=1800'}]
-    raise ValueError('無法辨識可顯示圖片格式')
+    if not isinstance(raw, bytes):
+        raw = bytes(raw)
 
+    if raw.startswith(b'\xff\xd8\xff'):
+        end = raw.rfind(b'\xff\xd9')
+        _ZG_COVER_COUNTS['jpeg_eoi'] = end >= 0
+        if end < 20:
+            raise ValueError('JPEG missing valid EOI')
+        if end + 2 < len(raw):
+            _ZG_COVER_COUNTS['jpeg_trimmed'] = len(raw) - end - 2
+            raw = raw[:end + 2]
+        mime = 'image/jpeg'
+
+    elif raw.startswith(b'\x89PNG\r\n\x1a\n'):
+        if b'IEND' not in raw[-32:]:
+            raise ValueError('PNG missing IEND')
+        mime = 'image/png'
+
+    elif raw.startswith((b'GIF87a', b'GIF89a')):
+        mime = 'image/gif'
+
+    elif len(raw) >= 12 and raw[:4] == b'RIFF' and raw[8:12] == b'WEBP':
+        expected = int.from_bytes(raw[4:8], 'little') + 8
+        if expected > len(raw):
+            raise ValueError('WebP incomplete')
+        raw = raw[:expected]
+        mime = 'image/webp'
+
+    else:
+        raise ValueError('Unknown decoded image type')
+
+    _ZG_COVER_COUNTS['last_mime'] = mime
+    _ZG_COVER_COUNTS['last_bytes'] = len(raw)
+    _ZG_COVER_COUNTS['last_method'] = method
+
+    return [
+        200, mime, raw,
+        {
+            'Cache-Control': 'no-store, max-age=0',
+            'Pragma': 'no-cache',
+            'X-ZG-Cover': 'R25'
+        }
+    ]
 def _zg_fail_image(reason):
     _ZG_COVER_COUNTS['failed'] += 1
     _ZG_COVER_COUNTS['last_error'] = str(reason)[:120]
     # NanoHTTPD 3.7.5 may crash on non-enumerated Status (e.g. 502, 429).
     # Send actual valid PNG bytes with 200, not an arbitrary status or HTML.
-    return [200,'image/png',_ZG_SAFE_PNG,{'Cache-Control':'private, max-age=20'}]
+    return [200,'image/png',_ZG_SAFE_PNG,{'Cache-Control':'no-store, max-age=0'}]
 
 def _zg_cover_proxy(params):
     import urllib.error as ue
@@ -1473,7 +1519,7 @@ class Spider(BaseSpider):
             return {'list':out,'page':page,'pagecount':page+int(bool(data.get('hasMore'))),'limit':len(out),'total':len(out)}
         except Exception as e:return {'list':[],'page':1,'pagecount':1,'limit':0,'total':0,'msg':str(e)[:200]}
     def localProxy(self,params):
-        if params and str(params.get('type','')) in ('zg-cover-r7','zg-cover-r8','zg-cover-r12','zg-cover-r24'):
+        if params and str(params.get('type','')) in ('zg-cover-r7','zg-cover-r8','zg-cover-r12','zg-cover-r25'):
             try:return _zg_cover_proxy(params)
             except Exception as exc:return _zg_fail_image('localProxy '+type(exc).__name__)
         return [404,'text/plain','not implemented']
@@ -1549,3 +1595,5 @@ def _zg_fast_native_catalog(self, page=1, category='', query=''):
 
 Spider._native_catalog = _zg_fast_native_catalog
 # ZG_CATALOG_FAST_V1_END
+
+# ZG_HGAI_COVER_R25
