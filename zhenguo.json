@@ -53,16 +53,6 @@
       "ext": "source=yeguo"
     },
     {
-      "key": "zhenguo_niuguo",
-      "name": "牛果",
-      "type": 3,
-      "api": "https://gitlab.com/xoman9/zhenguo/-/raw/main/py/%E7%89%9B%E6%9E%9C.py",
-      "searchable": 0,
-      "quickSearch": 0,
-      "filterable": 0,
-      "ext": "source=niuguo"
-    },
-    {
       "key": "zhenguo_yaguo",
       "name": "芽果",
       "type": 3,
@@ -71,16 +61,6 @@
       "quickSearch": 0,
       "filterable": 0,
       "ext": "source=yaguo"
-    },
-    {
-      "key": "zhenguo_guanguo",
-      "name": "觀果",
-      "type": 3,
-      "api": "https://gitlab.com/xoman9/zhenguo/-/raw/main/py/%E8%A7%80%E6%9E%9C.py",
-      "searchable": 0,
-      "quickSearch": 0,
-      "filterable": 0,
-      "ext": "source=guanguo"
     },
     {
       "key": "zhenguo_heguo",
