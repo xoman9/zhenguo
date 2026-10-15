@@ -1198,6 +1198,131 @@ _R20_CACHE_LIMIT=6
 _R20_ROWS_PER_VIEW=24
 _R20_SCAN_PER_VIEW=150
 
+# HG_R29_PUBLIC_WEB_START
+# Public, anonymous official web page only; no session/cookie/key reuse.
+def _r29_public_web_fallback(ref):
+    """Return a verified public media URL for exactly this episode, or None."""
+    import ipaddress
+    import html as _html
+    from urllib.parse import urlsplit
+    if not isinstance(ref, dict):
+        return None
+    drama, episode = ref.get('d'), ref.get('c')
+    if not isinstance(drama, dict) or not isinstance(episode, dict):
+        return None
+    def numeric_id(obj, fields):
+        for key in fields:
+            val = str(obj.get(key) or '').strip()
+            if re.fullmatch(r'[0-9]{1,32}', val):
+                return val
+        return ''
+    sid = numeric_id(drama, ('sourceId', 'source_id', 'series_id', 'id'))
+    vid = numeric_id(episode, ('sourceId', 'videoId', 'video_id', 'vid', 'id'))
+    if not sid or not vid:
+        return None
+    base = 'https://novelquickapp.com'
+    page_url = base + '/player/' + sid + '/' + vid
+    headers = {'User-Agent': 'Mozilla/5.0', 'Accept': 'text/html,application/json'}
+    try:
+        response = urlopen(Request(page_url, headers=headers), timeout=9)
+        with response:
+            effective = urlsplit(response.geturl())
+            if effective.scheme != 'https' or (effective.hostname or '').lower() not in (
+                'novelquickapp.com', 'www.novelquickapp.com', 'applink.novelquickapp.com'):
+                return None
+            mime = (response.headers.get('Content-Type') or '').lower()
+            if not any(x in mime for x in ('text/html', 'application/json', 'text/plain')):
+                return None
+            payload = response.read(1024 * 1024 + 1)
+    except Exception:
+        return None
+    if len(payload) > 1024 * 1024:
+        return None
+    text = _html.unescape(payload.decode('utf-8', 'replace'))
+    # Parse structured JSON only; never scan unrelated HTML links or ads.
+    candidates = []
+    dec = json.JSONDecoder()
+    for m in re.finditer(r'(?:window\.)?_ROUTER_DATA\s*=\s*', text):
+        try:
+            candidates.append(dec.raw_decode(text[m.end():].lstrip())[0])
+        except Exception:
+            pass
+    for m in re.finditer(r'<script[^>]*type=["\']application/json["\'][^>]*>(.*?)</script>', text, re.I | re.S):
+        try:
+            candidates.append(json.loads(m.group(1)))
+        except Exception:
+            pass
+    try:
+        candidates.append(json.loads(text))
+    except Exception:
+        pass
+    def valid_media(url):
+        if not isinstance(url, str) or len(url) > 8192:
+            return False
+        url = url.strip()
+        u = urlsplit(url)
+        if u.scheme not in ('https', 'http') or not u.hostname or u.username or u.password:
+            return False
+        host = u.hostname.lower().strip('.')
+        if host in ('localhost',) or host.endswith(('.local', '.internal')):
+            return False
+        try:
+            ip = ipaddress.ip_address(host)
+            if not ip.is_global:
+                return False
+        except ValueError:
+            pass
+        return ('preview' not in u.path.lower() and not u.path.lower().endswith(
+            ('.html', '.htm', '.jpg', '.png', '.webp', '.gif', '.js', '.css')))
+    def media_from_info(info):
+        if not isinstance(info, dict):
+            return None
+        encrypted = info.get('encrypt_info') or info.get('encryption')
+        if isinstance(encrypted, dict) and (encrypted.get('spade_a') or encrypted.get('encrypt') or encrypted.get('drm')):
+            return None
+        if info.get('drm') or info.get('is_encrypted'):
+            return None
+        for key in ('main_url', 'backup_url', 'backup_url_1', 'backup_url_2', 'backup_urls', 'url_list'):
+            v = info.get(key)
+            if isinstance(v, str) and valid_media(v):
+                return v.strip()
+            if isinstance(v, list):
+                for item in v[:12]:
+                    if isinstance(item, str) and valid_media(item):
+                        return item.strip()
+        return None
+    for root in candidates[:12]:
+        if not isinstance(root, dict):
+            continue
+        # Validate both identifiers against the same structured response.
+        try:
+            serialized = json.dumps(root, ensure_ascii=False, separators=(',', ':'))
+        except (TypeError, ValueError):
+            continue
+        if not re.search(r'"(?:series_id|seriesId)"\s*:\s*"?' + re.escape(sid) + r'"?', serialized):
+            continue
+        if not re.search(r'"(?:vid|video_id|videoId)"\s*:\s*"?' + re.escape(vid) + r'"?', serialized):
+            continue
+        queue = [root]
+        seen = set()
+        for _ in range(300):
+            if not queue:
+                break
+            item = queue.pop(0)
+            if id(item) in seen:
+                continue
+            seen.add(id(item))
+            if isinstance(item, dict):
+                info = item.get('video_player_info')
+                candidate = media_from_info(info)
+                if candidate:
+                    return candidate
+                queue.extend(v for v in item.values() if isinstance(v, (dict, list)))
+            elif isinstance(item, list):
+                queue.extend(v for v in item[:30] if isinstance(v, (dict, list)))
+    return None
+# HG_R29_PUBLIC_WEB_END
+
 class Spider(BaseSpider):
     def __init__(self):
         self.source=SOURCE
@@ -1736,6 +1861,23 @@ class Spider(BaseSpider):
             return result
         except Exception as e:
             # Never leak URLs, decryption keys or cookies to the player UI.
+            # HG_R29_HANDLER_START
+            try:
+                # Only after the native resolve fails, try a public unauthenticated page.
+                # Never bypass official authorization or DRM.
+                public_url = _r29_public_web_fallback(locals().get('dat'))
+                if public_url:
+                    print('[HG-R29] Public web episode identity matched', flush=True)
+                    public_path = urlparse(public_url).path.lower()
+                    media_type = ('application/x-mpegURL' if public_path.endswith('.m3u8')
+                                  else 'video/mp4' if public_path.endswith('.mp4') else '')
+                    output = {'parse': 0, 'url': public_url,
+                              'header': {'Referer': 'https://novelquickapp.com/'}}
+                    if media_type: output['format'] = media_type
+                    return output
+            except Exception:
+                pass
+            # HG_R29_HANDLER_END
             msg=str(e)
             prior_url=locals().get('url')
             if prior_url:msg=msg.replace(str(prior_url),'[URL]')
