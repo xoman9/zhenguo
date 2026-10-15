@@ -268,30 +268,47 @@ def _pic(d):
     return scan(d)
 
 def _cover_probe(u):
-    """Only called manually from diagnostic page. Never expose full cover URLs."""
-    if not u or not u.startswith(('https://','http://')):return 'NO_URL'
+    """Manual only. Compare bounded Range and plain GET, without disclosing URL."""
+    if not isinstance(u,str) or not u.startswith(('https://','http://')):return 'NO_URL'
     from urllib.parse import urlparse
-    try:
-        req=Request(u,headers={'User-Agent':'Mozilla/5.0','Accept':'image/avif,image/webp,image/*,*/*;q=0.8','Range':'bytes=0-255'})
-        with urlopen(req,timeout=5) as resp:
-            ctype=str(resp.headers.get('Content-Type','')).split(';',1)[0].lower().strip()
-            status=int(getattr(resp,'status',0) or resp.getcode())
-            destination=resp.geturl()
-            redirected='YES' if destination!=u else 'NO'
-            scheme=urlparse(destination).scheme
-            data=resp.read(256)
+    import hashlib
+    def signature(data):
         lead=data.lstrip().lower()
-        signature=('JPEG' if data.startswith(b'\xff\xd8\xff') else
-                   'PNG' if data.startswith(b'\x89PNG') else
-                   'WEBP' if len(data)>=12 and data[:4]==b'RIFF' and data[8:12]==b'WEBP' else
-                   'GIF' if data.startswith((b'GIF87a',b'GIF89a')) else
-                   'AVIF' if len(data)>12 and data[4:8]==b'ftyp' and b'avif' in data[8:32] else
-                   'HTML' if lead.startswith((b'<html',b'<!doctype')) else
-                   'JSON' if lead.startswith((b'{',b'[')) else 'OTHER')
-        return 'HTTP_%d type=%s bytes=%d signature=%s redirect=%s final_scheme=%s'%(status,ctype or 'unknown',len(data),signature,redirected,scheme)
-    except Exception as exc:
-        status=getattr(exc,'code',None)
-        return ('HTTP_%s'%status) if status is not None else ('ERROR_%s'%type(exc).__name__)
+        if data.startswith(b'\xff\xd8\xff'):return 'JPEG'
+        if data.startswith(b'\x89PNG\r\n\x1a\n'):return 'PNG'
+        if len(data)>12 and data[:4]==b'RIFF' and data[8:12]==b'WEBP':return 'WEBP'
+        if data.startswith((b'GIF87a',b'GIF89a')):return 'GIF'
+        if len(data)>12 and data[4:8]==b'ftyp' and b'avif' in data[8:32]:return 'AVIF'
+        if lead.startswith((b'<html',b'<!doctype',b'<script')):return 'HTML'
+        if lead.startswith((b'{',b'[')):return 'JSON'
+        if data.startswith(b'\x1f\x8b'):return 'GZIP'
+        return 'OTHER'
+    def xor_hint(data):
+        # A mere 3-byte prefix is not proof of an XOR-JPEG: report candidate only.
+        if len(data)<4:return 'none'
+        for key in range(1,256):
+            if all((data[i]^key)==b'\xff\xd8\xff'[i] for i in range(3)):
+                return 'single-byte-key-candidate'
+        return 'none'
+    def probe(ranged):
+        headers={'User-Agent':'Mozilla/5.0','Accept':'image/avif,image/webp,image/*,*/*;q=0.8','Accept-Encoding':'identity'}
+        if ranged:headers['Range']='bytes=0-511'
+        try:
+            with urlopen(Request(u,headers=headers),timeout=6) as resp:
+                status=int(getattr(resp,'status',0) or resp.getcode())
+                ctype=str(resp.headers.get('Content-Type','')).split(';',1)[0].lower().strip()
+                encoding=str(resp.headers.get('Content-Encoding','') or 'none')
+                range_header=str(resp.headers.get('Content-Range','') or 'none')
+                dest=resp.geturl()
+                data=resp.read(512)
+            # Only include a minimal response fingerprint; no cover URL or secrets.
+            redirect='YES' if dest!=u else 'NO'
+            return ('HTTP_%d mime=%s length=%d sig=%s first8=%s xor=%s redirect=%s scheme=%s '
+                    'encoding=%s content_range=%s fingerprint=%s')%(status,ctype or 'unknown',len(data),signature(data),data[:8].hex(),xor_hint(data),redirect,urlparse(dest).scheme,encoding,range_header[:48],hashlib.sha256(data).hexdigest()[:12])
+        except Exception as exc:
+            code=getattr(exc,'code',None)
+            return ('HTTP_%s'%code) if code is not None else ('ERROR_%s'%type(exc).__name__)
+    return 'range=['+probe(True)+'] full=['+probe(False)+']'
 
 def _chapters(o):
     queue=[o];seen=set()
