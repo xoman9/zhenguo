@@ -26,7 +26,7 @@ SOURCE = 'hongguo'
 SITE_NAME = '紅果'
 ROOT_URL = 'https://gitlab.com/xoman9/zhenguo/-/raw/main/native/arm64-v8a/'
 SO_MANIFEST = {
-    'libduanju_core.so': (37813728, '2e576735cacd1705b8c33d461e4c24b5b91a2b87c4d74231fecbadaba9cc95a4'),
+    'libduanju_core_hongguo_r28.so': (37813728, '079b6540588fd472cd98dcb85df3683bb7d5bfd29b1608798e001dd51d75840c'),
     'libc++_shared.so': (1304848, '35e56d209d7f28a79bf1e263cbf1e4bafc5038448dea0a954cba0423a28f0f6b'),
 }
 _SYNC = threading.RLock()
@@ -129,7 +129,7 @@ def _load_native():
         # The original Go core depends on libc++_shared.so.
         cpp=_download('libc++_shared.so')
         ctypes.CDLL(cpp,mode=getattr(ctypes,'RTLD_GLOBAL',0))
-        path=_download('libduanju_core.so')
+        path=_download('libduanju_core_hongguo_r28.so')
         lib=ctypes.CDLL(path)
         lib.DuanjuRequest.argtypes=[ctypes.c_char_p]
         lib.DuanjuRequest.restype=ctypes.c_void_p
@@ -1388,8 +1388,8 @@ class Spider(BaseSpider):
               '系統: '+platform.platform(),
               'Android ABI 診斷: '+_native_platform_info()[1],
               'SO API: DuanjuRequest + DuanjuFree',
-              'SO 網址: '+ROOT_URL+'libduanju_core.so',
-              'SHA-256: '+SO_MANIFEST['libduanju_core.so'][1]]
+              'SO 網址: '+ROOT_URL+'libduanju_core_hongguo_r28.so',
+              'SHA-256: '+SO_MANIFEST['libduanju_core_hongguo_r28.so'][1]]
         rows.append('classification cache: '+str(len(self._saved_categories())))
         rows.append('classification error: '+str(getattr(self,'_category_error','')))
         try:
