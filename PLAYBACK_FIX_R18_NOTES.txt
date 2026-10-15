@@ -1,0 +1,7 @@
+R18 playback concurrency fix, based on R17.
+Root concern: cross-source adapter modules maintain separate _SYNC locks while sharing the same Go SO. Each normal site now coordinates its native DuanjuRequest/DuanjuFree calls using the same process-wide RLock in Python builtins.
+Bridge script formerly targeted nonexistent py/黃豆.py; now uses active 芽果 source adapter.
+Red fruit and three yellow fruits remain byte-for-byte identical to R17.
+No native SO replacement, no URL or cover/category schema changes.
+Offline checks: py_compile modified modules, JSON active-path references, protected file integrity.
+Not verified on Android hardware: context canceled may still be caused by Go's own cancel/sequence policy or remote network.

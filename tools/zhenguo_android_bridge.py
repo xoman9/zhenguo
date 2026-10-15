@@ -12,7 +12,7 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT=Path(__file__).resolve().parent.parent
-PY=ROOT/'py'/'黃豆.py'
+PY=ROOT/'py'/'芽果_R5_R15_分類恢復.py'
 PORT=int(os.environ.get('ZHENGUO_BRIDGE_PORT','39128'))
 MAX_BYTES=2*1024*1024
 ALLOWED={'catalog','detail','resolve','categories','sources'}
