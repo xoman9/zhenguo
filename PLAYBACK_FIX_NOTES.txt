@@ -1,0 +1,6 @@
+Zhenguo playback repair / 2026-10-15
+Source: user-supplied archive
+Protected sources: 紅果, 黃果AI, 黃果(Video), 黃果（Cloudfront）
+Updated sources: 芽果, 河果, 星果, 貓果, 飯果, 伍果, 米果, 艷果, 桃果, 柚果, 榴果, 美果, 棗果, 草果, 超果, 熊果, 爽果, 爽果AI, 城果（短劇）, 糖果, 鳳果, 角果, 桔果, 貞果, 倉果, 檔果, 會果, 金牌, 瓜子, 黃劇, 漫果, DSD, JavDB, JavBus, Jable, BiliFun, WhosTV, AV2, HSCK, HSEX, JavBobo, 西飯, 熱播, 榜果, Hanime, 134X, 學果
+Changes: decode #Uxxxx archive filenames to real UTF-8 filenames; eliminate catalog fast cache and non-paginated snapshot hack; prevent daemon category requests from overlapping Go resolve. Preserve protected scripts byte-for-byte.
+Verification: Python syntax compilation of updated active files, referenced site file existence. Android device playback requires on-device testing.

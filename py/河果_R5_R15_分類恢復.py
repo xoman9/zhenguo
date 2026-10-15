@@ -202,10 +202,73 @@ def _string(obj,*keys):
 
 
 def _pic(d):
-    for k in ('cover','coverUrl','cover_url','poster','posterUrl','image','pic','thumbnail'):
-        v=d.get(k) if isinstance(d,dict) else None
-        if isinstance(v,dict):v=v.get('url') or v.get('src') or v.get('image')
-        if isinstance(v,str) and v.startswith(('https://','http://')):return v
+    """Locate an original native poster URL in catalog/detail data.
+
+    The native providers are not consistent about nesting/field naming.
+    Only inspect existing response metadata; never issue an extra network
+    request (which can interfere with playback resolution).
+    """
+    image_keys = (
+        'cover', 'coverUrl', 'cover_url', 'coverURL', 'coverImage',
+        'coverImg', 'coverPath', 'cover_path', 'poster', 'posterUrl',
+        'poster_url', 'posterImage', 'verticalCover', 'vertical_cover',
+        'verticalPoster', 'verticalPosterUrl', 'image', 'imageUrl',
+        'image_url', 'img', 'imgUrl', 'pic', 'picUrl', 'pic_url',
+        'thumbnail', 'thumbnailUrl', 'thumb', 'thumbUrl', 'vod_pic',
+        'dramaCover', 'dramaPoster', 'dramaImg', 'bookCover',
+    )
+    nested_keys = ('data', 'result', 'Drama', 'drama', 'metadata', 'info',
+                   'details', 'detail', 'images', 'imageInfo', 'posterInfo',
+                   'coverInfo', 'resource', 'video', 'book')
+    def clean(value):
+        if not isinstance(value, str):
+            return ''
+        value = value.strip()
+        if value.startswith('//'):
+            value = 'https:' + value
+        if value.startswith(('https://', 'http://')):
+            return value
+        return ''
+    queue = [d]
+    visited = set()
+    while queue and len(visited) < 48:
+        obj = queue.pop(0)
+        if id(obj) in visited:
+            continue
+        visited.add(id(obj))
+        if isinstance(obj, str):
+            url = clean(obj)
+            if url:
+                return url
+        elif isinstance(obj, dict):
+            for key in image_keys:
+                if key not in obj:
+                    continue
+                v = obj[key]
+                url = clean(v)
+                if url:
+                    return url
+                if isinstance(v, (dict, list)):
+                    queue.insert(0, v)
+            for key in ('url', 'src', 'original', 'large', 'medium'):
+                url = clean(obj.get(key))
+                if url:
+                    return url
+            for key in nested_keys:
+                v = obj.get(key)
+                if isinstance(v, (dict, list)):
+                    queue.append(v)
+            # Dynamic image-prefixed names, e.g. cover_url_v2.
+            for key, value in obj.items():
+                if (isinstance(key, str) and
+                    any(word in key.lower() for word in ('cover', 'poster', 'thumb', 'image', 'pic'))):
+                    url = clean(value)
+                    if url:
+                        return url
+                    if isinstance(value, (dict, list)):
+                        queue.append(value)
+        elif isinstance(obj, list):
+            queue.extend(x for x in obj[:12] if isinstance(x, (dict, list, str)))
     return ''
 
 
@@ -517,7 +580,7 @@ class Spider(BaseSpider):
                 plays.append('#'.join(episodes))
             return {'list':[{'vod_id':vid,
                              'vod_name':_string(metadata,'title','name') or _string(drama,'title','name') or '短劇',
-                             'vod_pic':_pic(metadata) or _pic(drama),
+                             'vod_pic':_pic(metadata) or _pic(detail) or _pic(drama),
                              'vod_content':_string(metadata,'description','intro') or _string(drama,'description','intro'),
                              'vod_remarks':'共%d集'%len(chapters),
                              'vod_play_from':'$$$'.join('線路%d'%(x+1) for x in range(route_count)),
