@@ -3247,7 +3247,7 @@ class Spider(_BaseSpider):
     def init(self, extend=""):
         self.extend = extend or ""
         # Each TVBox site binds to a single native Provider.
-        self.site_source = "diguo"
+        self.site_source = "dsd"
         if isinstance(extend, str):
             m = re.search(r"(?:^|[,;&\s])source=([a-z0-9_-]+)", extend, re.I)
             if m:
