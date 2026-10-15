@@ -267,6 +267,26 @@ def _pic(d):
         return ''
     return scan(d)
 
+def _cover_probe(u):
+    """Diagnostic only: inspect limited bytes; never log URL or secret query."""
+    if not u or not u.startswith(('https://','http://')):
+        return 'NO_URL'
+    try:
+        req=Request(u,headers={'User-Agent':'Mozilla/5.0', 'Accept':'image/avif,image/webp,image/*,*/*;q=0.8', 'Range':'bytes=0-127'})
+        with urlopen(req,timeout=5) as resp:
+            ctype=str(resp.headers.get('Content-Type','')).split(';',1)[0].lower().strip()
+            status=int(getattr(resp,'status',0) or resp.getcode())
+            data=resp.read(128)
+        signature=('JPEG' if data.startswith(b'\xff\xd8\xff') else
+                   'PNG' if data.startswith(b'\x89PNG') else
+                   'WEBP' if len(data)>12 and data[:4]==b'RIFF' and data[8:12]==b'WEBP' else
+                   'GIF' if data.startswith((b'GIF87a',b'GIF89a')) else
+                   'HTML' if data.lstrip()[:16].lower().startswith((b'<html',b'<!doctype')) else 'OTHER')
+        return 'HTTP_%d type=%s bytes=%d signature=%s'%(status,ctype or 'unknown',len(data),signature)
+    except Exception as exc:
+        status=getattr(exc,'code',None)
+        return ('HTTP_%s'%status) if status is not None else ('ERROR_%s'%type(exc).__name__)
+
 def _chapters(o):
     queue=[o];seen=set()
     for _ in range(32):
@@ -502,6 +522,8 @@ class Spider(BaseSpider):
                         else:kind='other-text'
                     elif isinstance(raw,(dict,list)):kind='structured'
                     rows.append('cover sample %d: type=%s size=%d kind=%s parsed=%s'%(idx+1,typ,size,kind,'YES' if pic else 'NO'))
+                    if idx == 0 and pic:
+                        rows.append('cover HTTP sample 1: '+_cover_probe(pic))
         except Exception as e:rows.append('catalog: FAIL '+str(e)[:270])
         # Probe only documented-looking actions and report failure as such.
         for action in ('categories','sources'):
@@ -612,9 +634,17 @@ class Spider(BaseSpider):
             if str(flag or '').startswith('線路'):
                 try:r=int(str(flag)[2:])-1
                 except Exception:pass
-            with _SYNC:
-                _SEQ=max(_SEQ+1,int(time.time()*1000000))
-                seq=_SEQ
+            # Go core playbackSequence is process-global. R23 used microseconds,
+            # which can be lower than another provider's nanosecond sequence.
+            # Share a monotonic nanosecond sequence across all adapters in this
+            # Python interpreter; guard it with the same native invocation gate.
+            with _NATIVE_GATE:
+                ns=getattr(time, 'time_ns', None)
+                candidate=int(ns()) if callable(ns) else int(time.time()*1000000000)
+                previous=int(getattr(builtins, '_zhenguo_0248_playback_seq', 0))
+                seq=max(candidate, previous+1, _SEQ+1)
+                setattr(builtins, '_zhenguo_0248_playback_seq', seq)
+                _SEQ=seq
             req={'action':'resolve','source':_string(dat['d'],'source') or SOURCE,'drama':dat['d'],
                  'chapter':dat['c'],'index':int(dat['i']),
                  'quality':0,'route':r,'sequence':seq}

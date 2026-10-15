@@ -1,1 +1,1 @@
-R23: Dangguo active station poster parser + diagnostics. GitLab push auto.
+R24: dangguo playback sequence and cover HTTP diagnostics
