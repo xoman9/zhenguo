@@ -1,0 +1,8 @@
+Zhenguo R32 - Heguo playback and cover diagnostic
+Source: heguo
+Based on R31. Only active py/河果_R5_R15_分類恢復.py changed.
+Playback: shared nanosecond sequence for native resolve; preserve full episode lists and native routes.
+Cover: only attempt known prefix-key XOR-JPEG when signature and JPEG end marker validate; standard JPEG passes unchanged.
+Manual independent 封面診斷 河果: first three samples, HTTP/range/repeat, MIME, signature, redirect, vod_pic proxy mapping, XOR prefix probe. Avoid URL/token disclosure.
+No change to R30 Dangguo repair, Yaguo R31, Cloudfront R8, HuangguoAI or native SO.
+Cover recovery is conditional, not confirmed for Heguo until device testing.

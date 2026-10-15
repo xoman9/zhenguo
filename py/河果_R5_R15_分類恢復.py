@@ -272,6 +272,185 @@ def _pic(d):
     return ''
 
 
+def _hg_poster_payload(data):
+    if data.startswith(b'\xff\xd8\xff'):
+        return data, 'plain'
+    if len(data) < 8:
+        raise ValueError('cover too small')
+    key = data[0]
+    if bytes((b ^ key) for b in data[1:4]) != b'\xff\xd8\xff':
+        raise ValueError('not a key-prefixed XOR-JPEG')
+    decoded = bytes((b ^ key) for b in data[1:])
+    if not decoded.endswith(b'\xff\xd9'):
+        raise ValueError('decoded JPEG has no EOI marker')
+    return decoded, 'xor-key-prefix'
+
+
+def _hg_valid_cover_url(url):
+    from urllib.parse import urlsplit
+    import ipaddress
+    try:
+        parsed = urlsplit(url)
+        if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password:
+            return False
+        host=parsed.hostname.lower()
+        if host == 'localhost' or host.endswith(('.localhost','.local','.internal')):
+            return False
+        try:
+            ip=ipaddress.ip_address(host)
+            return ip.is_global
+        except ValueError:
+            return True
+    except Exception:
+        return False
+
+
+def _hg_proxy_picture(self, url):
+    if not url or not _hg_valid_cover_url(url):
+        return url
+    from urllib.parse import urlencode, urlsplit, parse_qs
+    ref=base64.urlsafe_b64encode(zlib.compress(url.encode('utf8'),6)).decode('ascii').rstrip('=')
+    params={'type':'zg-heguo-cover-r32','u':ref}
+    for call in (lambda:self.getProxyUrl(), lambda:self.getProxyUrl(params)):
+        try:
+            v=call()
+            if not isinstance(v,str) or not v.startswith(('http://127.0.0.1:','http://localhost:','proxy://')):
+                continue
+            parsed=urlsplit(v)
+            seen=parse_qs(parsed.query if parsed.scheme != 'proxy' else (parsed.query or v[len('proxy://'):]))
+            if all(str(seen.get(k,[''])[0])==str(val) for k,val in params.items()):
+                return v
+            return v+('&' if ('?' in v or v.startswith('proxy://') and '=' in v) else '?')+urlencode(params)
+        except Exception:
+            pass
+    # Keep original source URL as a fallback rather than break the catalog.
+    return url
+
+
+def _hg_cover_proxy(params):
+    import urllib.error
+    try:
+        ref=str((params or {}).get('u') or '')
+        if len(ref)>12000:raise ValueError('reference too large')
+        url=zlib.decompress(base64.urlsafe_b64decode(ref+'='*((-len(ref))%4))).decode('utf8')
+        if not _hg_valid_cover_url(url):raise ValueError('invalid cover url')
+        hdr={'User-Agent':'Mozilla/5.0 (Linux; Android 12; TV) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',
+             'Accept':'image/jpeg,image/*;q=0.8,*/*;q=0.5', 'Accept-Encoding':'identity'}
+        with urlopen(Request(url,headers=hdr),timeout=15) as resp:
+            if not _hg_valid_cover_url(resp.geturl()):raise ValueError('redirect rejected')
+            status=int(getattr(resp,'status',0) or resp.getcode())
+            if status != 200:raise ValueError('upstream HTTP '+str(status))
+            size=int(resp.headers.get('Content-Length') or 0)
+            if size>8*1024*1024:raise ValueError('cover too large')
+            body=resp.read(8*1024*1024+1)
+            if len(body)>8*1024*1024:raise ValueError('cover too large')
+        out,mode=_hg_poster_payload(body)
+        return [200,'image/jpeg',out,{'Cache-Control':'private, max-age=1800','X-ZG-Cover':'heguo-'+mode}]
+    except urllib.error.HTTPError as exc:
+        return [exc.code,'text/plain; charset=utf-8','封面 HTTP '+str(exc.code)]
+    except Exception as exc:
+        return [502,'text/plain; charset=utf-8','河果封面解碼失敗: '+type(exc).__name__+': '+str(exc)[:120]]
+
+
+def _hg_cover_probe(u):
+    """Manual only. Compare bounded Range and plain GET, without disclosing URL."""
+    if not _hg_valid_cover_url(u):return 'INVALID_URL'
+    from urllib.parse import urlparse
+    import hashlib
+    def signature(data):
+        lead=data.lstrip().lower()
+        if data.startswith(b'\xff\xd8\xff'):return 'JPEG'
+        if data.startswith(b'\x89PNG\r\n\x1a\n'):return 'PNG'
+        if len(data)>12 and data[:4]==b'RIFF' and data[8:12]==b'WEBP':return 'WEBP'
+        if data.startswith((b'GIF87a',b'GIF89a')):return 'GIF'
+        if len(data)>12 and data[4:8]==b'ftyp' and b'avif' in data[8:32]:return 'AVIF'
+        if lead.startswith((b'<html',b'<!doctype',b'<script')):return 'HTML'
+        if lead.startswith((b'{',b'[')):return 'JSON'
+        if data.startswith(b'\x1f\x8b'):return 'GZIP'
+        return 'OTHER'
+    def xor_hint(data):
+        # A mere 3-byte prefix is not proof of an XOR-JPEG: report candidate only.
+        if len(data)<4:return 'none'
+        for key in range(1,256):
+            if all((data[i]^key)==b'\xff\xd8\xff'[i] for i in range(3)):
+                return 'single-byte-key-candidate'
+        return 'none'
+    def probe(ranged):
+        headers={'User-Agent':'Mozilla/5.0','Accept':'image/avif,image/webp,image/*,*/*;q=0.8','Accept-Encoding':'identity'}
+        if ranged:headers['Range']='bytes=0-511'
+        try:
+            with urlopen(Request(u,headers=headers),timeout=6) as resp:
+                status=int(getattr(resp,'status',0) or resp.getcode())
+                ctype=str(resp.headers.get('Content-Type','')).split(';',1)[0].lower().strip()
+                encoding=str(resp.headers.get('Content-Encoding','') or 'none')
+                range_header=str(resp.headers.get('Content-Range','') or 'none')
+                dest=resp.geturl()
+                data=resp.read(512)
+            # Only include a minimal response fingerprint; no cover URL or secrets.
+            redirect='YES' if dest!=u else 'NO'
+            return ('HTTP_%d mime=%s length=%d sig=%s first8=%s xor=%s redirect=%s scheme=%s '
+                    'encoding=%s content_range=%s fingerprint=%s')%(status,ctype or 'unknown',len(data),signature(data),data[:8].hex(),xor_hint(data),redirect,urlparse(dest).scheme,encoding,range_header[:48],hashlib.sha256(data).hexdigest()[:12])
+        except Exception as exc:
+            code=getattr(exc,'code',None)
+            return ('HTTP_%s'%code) if code is not None else ('ERROR_%s'%type(exc).__name__)
+    return 'range=['+probe(True)+'] full=['+probe(False)+']'
+
+
+def _hg_cover_repeat_probe(url):
+    """Manual-only same-URL repeat probe: identify changing XOR masks, not a decoder."""
+    from urllib.parse import urlparse
+    from urllib.request import Request, urlopen
+    from collections import Counter
+    if not _hg_valid_cover_url(url):
+        return 'INVALID_URL'
+    def fetch():
+        headers={'User-Agent':'Mozilla/5.0', 'Accept':'image/avif,image/webp,image/*,*/*;q=0.8',
+                 'Accept-Encoding':'identity', 'Range':'bytes=0-4095'}
+        try:
+            with urlopen(Request(url,headers=headers),timeout=8) as resp:
+                body=resp.read(4096)
+                return body,'HTTP_'+str(getattr(resp,'status',0) or resp.getcode())
+        except Exception as exc:
+            return b'', 'ERROR_'+exc.__class__.__name__
+    a,sa=fetch();b,sb=fetch()
+    n=min(len(a),len(b)); mixed=bytes(x^y for x,y in zip(a[:n],b[:n]))
+    uniform=(n>=64 and len(set(mixed))==1)
+    # Search for a one-byte XOR key producing a genuine standard image prefix,
+    # allowing for short proprietary headers. Not proof of a valid decoded image.
+    magics=((b'\xff\xd8\xff','JPEG'),(b'\x89PNG\r\n\x1a\n','PNG'),(b'GIF89a','GIF'))
+    candidates=[]
+    for name,raw in (('A',a),('B',b)):
+        found=[]
+        for pattern,label in magics:
+            for offset in range(min(256,max(0,len(raw)-len(pattern)+1))):
+                key=raw[offset]^pattern[0]
+                if all((raw[offset+i]^key)==pattern[i] for i in range(len(pattern))):
+                    found.append('%s@%d:key%02x'%(label,offset,key))
+                    if len(found)>=4:break
+            if len(found)>=4:break
+        candidates.append(name+'='+(','.join(found) if found else 'none'))
+    return ('repeat status=%s,%s same_url=YES bytes=%d,%d xor_uniform=%s xor_byte=%s '
+            'xor_distinct=%d magic_candidates=%s')%(
+             sa,sb,len(a),len(b),'YES' if uniform else 'NO',
+             ('%02x'%mixed[0]) if uniform else 'none',len(set(mixed)) if mixed else 0,
+             ';'.join(candidates))
+
+
+
+def _hg_probe_key_prefix(url):
+    # Manual diagnostic only: bounded first 8 bytes; no URL/token in output.
+    if not _hg_valid_cover_url(url):return 'INVALID_URL'
+    try:
+        with urlopen(Request(url,headers={'Range':'bytes=0-15','Accept-Encoding':'identity','User-Agent':'Mozilla/5.0'}),timeout=8) as r:
+            b=r.read(16)
+        if len(b)<4:return 'TOO_SHORT'
+        k=b[0]
+        prefix=bytes((v^k) for v in b[1:4])
+        return 'prefix_key=%02X jpeg_header=%s proxy=enabled' % (k,'YES' if prefix==b'\xff\xd8\xff' else 'NO')
+    except Exception as exc:
+        return 'ERROR_'+type(exc).__name__
+
+
 def _chapters(o):
     queue=[o];seen=set()
     for _ in range(32):
@@ -455,6 +634,7 @@ class Spider(BaseSpider):
         classes.extend({'type_id':SOURCE+':'+x['id'],'type_name':x['name']}
                        for x in self._visible_categories())
         classes.append({'type_id':SOURCE+':__categories__','type_name':'分類查詢／診斷'})
+        classes.append({'type_id':SOURCE+':__covers__','type_name':'封面診斷'})
         return {'class':classes,'filters':{}}
     def homeVideoContent(self):return {'list':[]}
     def _native_catalog(self,page=1,category='',query=''):
@@ -500,10 +680,39 @@ class Spider(BaseSpider):
             except Exception as e:
                 rows.append(action+': unsupported/error '+str(e)[:260])
         return '\n'.join(rows)
+    def _cover_diagnostic(self):
+        rows=['封面診斷 河果','來源 heguo',
+              '說明: 只在手動點開時檢查圖片；不顯示完整封面 URL。']
+        try:
+            data=self._native_catalog(1)
+            arr=data.get('items') or []
+            rows.append('catalog: PASS; items=%d' % len(arr))
+            for i,d in enumerate(arr[:3],1):
+                if not isinstance(d,dict):continue
+                raw=d.get('cover')
+                pic=_pic(d)
+                mapped=_hg_proxy_picture(self,pic) if pic else ''
+                rows.append('cover sample %d: field=cover raw_type=%s size=%d parsed=%s vod_pic=%s proxy=%s' %
+                            (i,type(raw).__name__,len(str(raw or '')), 'YES' if pic else 'NO',
+                             'SET' if mapped else 'EMPTY', 'YES' if mapped and mapped!=pic else 'NO'))
+                if pic:
+                    rows.append('cover HTTP sample %d: %s' % (i,_hg_cover_probe(pic)))
+                    rows.append('cover repeat sample %d: %s' % (i,_hg_cover_repeat_probe(pic)))
+                    rows.append('cover codec sample %d: %s' % (i,_hg_probe_key_prefix(pic)))
+        except Exception as e:
+            rows.append('diagnostic ERROR: %s: %s' % (type(e).__name__,str(e)[:180]))
+        return '\n'.join(rows)
+
     def categoryContent(self,tid,pg,filter=False,extend=None):
         try:page=max(1,int(pg or 1))
         except Exception:page=1
         tid=str(tid or '')
+        if tid==SOURCE+':__covers__':
+            # Diagnostic is evaluated only on detail open, never in ordinary catalog.
+            v='ZGCOVER.'+_pack({'source':SOURCE})
+            return {'list':[{'vod_id':v,'vod_name':'封面診斷 河果',
+                             'vod_pic':'','vod_remarks':'來源 heguo｜點入查看'}],
+                    'page':1,'pagecount':1,'limit':1,'total':1}
         if tid==SOURCE+':__categories__':
             text=self._diag()
             v='ZGDIAG.'+_pack({'report':text})
@@ -532,7 +741,7 @@ class Spider(BaseSpider):
                 elif isinstance(ep_hint,dict):ep_hint=ep_hint.get('count') or ''
                 if not ep_hint:ep_hint=d.get('episodeCount') or d.get('totalEpisodes') or ''
                 out.append({'vod_id':v,'vod_name':_string(d,'title','name') or '未命名影片',
-                            'vod_pic':_pic(d),
+                            'vod_pic':_hg_proxy_picture(self,_pic(d)),
                             'vod_remarks':('共%s集'%ep_hint) if ep_hint else ''})
             has_more = data.get('hasMore', False)
             if isinstance(has_more,str):has_more=has_more.lower()=='true'
@@ -545,6 +754,10 @@ class Spider(BaseSpider):
                     'page':page,'pagecount':page,'limit':1,'total':1}
     def detailContent(self,array):
         vid=str(array[0] if isinstance(array,(list,tuple)) else array)
+        if vid.startswith('ZGCOVER.'):
+            text=self._cover_diagnostic()
+            return {'list':[{'vod_id':vid,'vod_name':'封面診斷 河果',
+                             'vod_content':text,'vod_play_url':''}]}
         if vid.startswith('ZGDIAG.'):
             try:txt=_unpack(vid[7:]).get('report','')
             except Exception as e:txt=str(e)
@@ -580,7 +793,7 @@ class Spider(BaseSpider):
                 plays.append('#'.join(episodes))
             return {'list':[{'vod_id':vid,
                              'vod_name':_string(metadata,'title','name') or _string(drama,'title','name') or '短劇',
-                             'vod_pic':_pic(metadata) or _pic(detail) or _pic(drama),
+                             'vod_pic':_hg_proxy_picture(self,_pic(metadata) or _pic(detail) or _pic(drama)),
                              'vod_content':_string(metadata,'description','intro') or _string(drama,'description','intro'),
                              'vod_remarks':'共%d集'%len(chapters),
                              'vod_play_from':'$$$'.join('線路%d'%(x+1) for x in range(route_count)),
@@ -592,19 +805,23 @@ class Spider(BaseSpider):
         p=str(id or '')
         if not p.startswith('ZGP.'):
             return {'parse':1,'url':'','msg':'非 zhenguo 原生集數 ID'}
-        global _SEQ
         try:
             dat=_unpack(p[4:]);r=int(dat.get('r',0))
             if str(flag or '').startswith('線路'):
                 try:r=int(str(flag)[2:])-1
                 except Exception:pass
-            with _SYNC:
-                _SEQ=max(_SEQ+1,int(time.time()*1000000))
-                seq=_SEQ
-            req={'action':'resolve','source':_string(dat['d'],'source') or SOURCE,'drama':dat['d'],
-                 'chapter':dat['c'],'index':int(dat['i']),
-                 'quality':0,'route':r,'sequence':seq}
-            data=_native(req)
+            # Shared Go native core: monotonic nanosecond sequence across TVBox channels.
+            with _NATIVE_GATE:
+                name='_zhenguo_0248_global_playback_sequence'
+                previous=int(getattr(builtins,name,0))
+                clock=getattr(time,'time_ns',None)
+                candidate=int(clock()) if callable(clock) else int(time.time()*1000000000)
+                seq=max(candidate,previous+1)
+                setattr(builtins,name,seq)
+                req={'action':'resolve','source':_string(dat['d'],'source') or SOURCE,'drama':dat['d'],
+                     'chapter':dat['c'],'index':int(dat['i']),
+                     'quality':0,'route':r,'sequence':seq}
+                data=_native(req)
             if not isinstance(data,dict):raise RuntimeError('resolve 無有效回傳內容')
             url=str(data.get('url') or '')
             if not url.startswith(('https://','http://')):
@@ -623,7 +840,10 @@ class Spider(BaseSpider):
                 if isinstance(d,dict):
                     d=dict(d);d['source']=_string(d,'source') or SOURCE
                     out.append({'vod_id':'ZG.'+_pack(d),'vod_name':_string(d,'title','name') or '未命名影片',
-                                'vod_pic':_pic(d),'vod_remarks':'搜尋'})
+                                'vod_pic':_hg_proxy_picture(self,_pic(d)),'vod_remarks':'搜尋'})
             return {'list':out,'page':page,'pagecount':page+int(bool(data.get('hasMore'))),'limit':len(out),'total':len(out)}
         except Exception as e:return {'list':[],'page':1,'pagecount':1,'limit':0,'total':0,'msg':str(e)[:200]}
-    def localProxy(self,params):return [404,'text/plain','not implemented']
+    def localProxy(self,params):
+        if params and str(params.get('type','')) == 'zg-heguo-cover-r32':
+            return _hg_cover_proxy(params)
+        return [404,'text/plain','not implemented']
