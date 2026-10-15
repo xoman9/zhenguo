@@ -202,12 +202,59 @@ def _string(obj,*keys):
 
 
 def _pic(d):
-    for k in ('cover','coverUrl','cover_url','poster','posterUrl','image','pic','thumbnail'):
-        v=d.get(k) if isinstance(d,dict) else None
-        if isinstance(v,dict):v=v.get('url') or v.get('src') or v.get('image')
-        if isinstance(v,str) and v.startswith(('https://','http://')):return v
-    return ''
+    """Locate a real poster URL without initiating extra native/network requests.
 
+    Cover paths in native catalog records may be nested, JSON encoded or protocol-relative.
+    Prioritize poster/image branches; never use episode/video URLs as covers.
+    """
+    from html import unescape as _html_unescape
+    from urllib.parse import urljoin as _urljoin
+    import re as _re
+    keys=('cover','coverUrl','cover_url','coverImage','cover_image',
+          'poster','posterUrl','poster_url','posterImage','poster_image',
+          'image','images','imageUrl','image_url','pic','picUrl','pic_url',
+          'thumbnail','thumbnailUrl','thumb','thumbUrl','verticalCover',
+          'vertical_cover','dramaCover','drama_cover','bookCover','book_cover',
+          'frontCover','front_cover','coverInfo','cover_info')
+    seen=set()
+    def url(v):
+        if not isinstance(v,str):return ''
+        x=_html_unescape(v.strip().replace('\\/','/')).replace('\\u0026','&')
+        if x.startswith('//'):x='https:'+x
+        if x.startswith('http://') or x.startswith('https://'):
+            # Avoid treating videos as artwork.
+            if _re.search(r'\.(?:m3u8|mp4|mpd|ts)(?:[?#]|$)',x,_re.I):return ''
+            return x
+        return ''
+    def scan(v,depth=0):
+        if depth>7:return ''
+        if isinstance(v,str):
+            direct=url(v)
+            if direct:return direct
+            if v.lstrip().startswith(('{','[')) and len(v)<120000:
+                try:return scan(json.loads(v),depth+1)
+                except Exception:pass
+            return ''
+        if not isinstance(v,(dict,list,tuple)):return ''
+        if id(v) in seen:return ''
+        seen.add(id(v))
+        if isinstance(v,(list,tuple)):
+            for x in v[:24]:
+                found=scan(x,depth+1)
+                if found:return found
+            return ''
+        # Exact keys first, case-insensitive name variants second.
+        ordered=[v[k] for k in keys if k in v]
+        ordered += [val for k,val in v.items() if k not in keys and
+                    any(h in str(k).lower() for h in ('cover','poster','thumb','image','pic'))]
+        if depth>0:
+            ordered += [v[k] for k in ('url','src','href','original','large','medium','small','value') if k in v]
+        ordered += [v[k] for k in ('data','result','drama','detail','info','metadata','book','item','items') if k in v]
+        for x in ordered:
+            found=scan(x,depth+1)
+            if found:return found
+        return ''
+    return scan(d)
 
 def _chapters(o):
     queue=[o];seen=set()

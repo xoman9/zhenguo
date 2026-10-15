@@ -1,0 +1,5 @@
+Zhenguo R20 - 檔果封面修復
+基底：R19 Android / Windows 包，僅變更 py/檔果.py 的 _pic() 封面解析。
+支援巢狀 data/result/metadata 以及常見 cover/picture/image 物件、列表及 // URL。
+不修改其他頻道、SO、分類、播放及原生請求流程。
+此版完成靜態驗證，尚待 Android 實機驗證封面是否恢復。

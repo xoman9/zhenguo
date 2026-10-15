@@ -1,0 +1,1 @@
+R21: Add 帝果.py as source=diguo (native provider name requires Android verification). Fix 檔果 poster extraction by parsing nested images from catalog metadata; no new network requests. Other stations preserved.
