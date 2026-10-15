@@ -267,6 +267,89 @@ def _pic(d):
         return ''
     return scan(d)
 
+
+
+# R30 - Dangguo cover format: [one-byte XOR key] + XOR-encrypted JPEG.
+# Cover is fetched only when TVBox opens the image proxy; playback stays unchanged.
+def _dg_poster_payload(data):
+    if data.startswith(b'\xff\xd8\xff'):
+        return data, 'plain'
+    if len(data) < 8:
+        raise ValueError('cover too small')
+    key = data[0]
+    if bytes((b ^ key) for b in data[1:4]) != b'\xff\xd8\xff':
+        raise ValueError('not a key-prefixed XOR-JPEG')
+    decoded = bytes((b ^ key) for b in data[1:])
+    if not decoded.endswith(b'\xff\xd9'):
+        raise ValueError('decoded JPEG has no EOI marker')
+    return decoded, 'xor-key-prefix'
+
+
+def _dg_valid_cover_url(url):
+    from urllib.parse import urlsplit
+    import ipaddress
+    try:
+        parsed = urlsplit(url)
+        if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password:
+            return False
+        host=parsed.hostname.lower()
+        if host == 'localhost' or host.endswith(('.localhost','.local','.internal')):
+            return False
+        try:
+            ip=ipaddress.ip_address(host)
+            return ip.is_global
+        except ValueError:
+            return True
+    except Exception:
+        return False
+
+
+def _dg_proxy_picture(self, url):
+    if not url or not _dg_valid_cover_url(url):
+        return url
+    from urllib.parse import urlencode, urlsplit, parse_qs
+    ref=base64.urlsafe_b64encode(zlib.compress(url.encode('utf8'),6)).decode('ascii').rstrip('=')
+    params={'type':'zg-dangguo-cover-r30','u':ref}
+    for call in (lambda:self.getProxyUrl(), lambda:self.getProxyUrl(params)):
+        try:
+            v=call()
+            if not isinstance(v,str) or not v.startswith(('http://127.0.0.1:','http://localhost:','proxy://')):
+                continue
+            parsed=urlsplit(v)
+            seen=parse_qs(parsed.query if parsed.scheme != 'proxy' else (parsed.query or v[len('proxy://'):]))
+            if all(str(seen.get(k,[''])[0])==str(val) for k,val in params.items()):
+                return v
+            return v+('&' if ('?' in v or v.startswith('proxy://') and '=' in v) else '?')+urlencode(params)
+        except Exception:
+            pass
+    # Keep original source URL as a fallback rather than break the catalog.
+    return url
+
+
+def _dg_cover_proxy(params):
+    import urllib.error
+    try:
+        ref=str((params or {}).get('u') or '')
+        if len(ref)>12000:raise ValueError('reference too large')
+        url=zlib.decompress(base64.urlsafe_b64decode(ref+'='*((-len(ref))%4))).decode('utf8')
+        if not _dg_valid_cover_url(url):raise ValueError('invalid cover url')
+        hdr={'User-Agent':'Mozilla/5.0 (Linux; Android 12; TV) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',
+             'Accept':'image/jpeg,image/*;q=0.8,*/*;q=0.5', 'Accept-Encoding':'identity'}
+        with urlopen(Request(url,headers=hdr),timeout=15) as resp:
+            if not _dg_valid_cover_url(resp.geturl()):raise ValueError('redirect rejected')
+            status=int(getattr(resp,'status',0) or resp.getcode())
+            if status != 200:raise ValueError('upstream HTTP '+str(status))
+            size=int(resp.headers.get('Content-Length') or 0)
+            if size>8*1024*1024:raise ValueError('cover too large')
+            body=resp.read(8*1024*1024+1)
+            if len(body)>8*1024*1024:raise ValueError('cover too large')
+        out,mode=_dg_poster_payload(body)
+        return [200,'image/jpeg',out,{'Cache-Control':'private, max-age=1800','X-ZG-Cover':'dangguo-'+mode}]
+    except urllib.error.HTTPError as exc:
+        return [exc.code,'text/plain; charset=utf-8','封面 HTTP '+str(exc.code)]
+    except Exception as exc:
+        return [502,'text/plain; charset=utf-8','檔果封面解碼失敗: '+type(exc).__name__+': '+str(exc)[:120]]
+
 def _cover_probe(u):
     """Manual only. Compare bounded Range and plain GET, without disclosing URL."""
     if not isinstance(u,str) or not u.startswith(('https://','http://')):return 'NO_URL'
@@ -349,6 +432,20 @@ def _cover_repeat_probe(url):
              sa,sb,len(a),len(b),'YES' if uniform else 'NO',
              ('%02x'%mixed[0]) if uniform else 'none',len(set(mixed)) if mixed else 0,
              ';'.join(candidates))
+
+
+def _dg_probe_key_prefix(url):
+    # Manual diagnostic only: bounded first 8 bytes; no URL/token in output.
+    if not _dg_valid_cover_url(url):return 'INVALID_URL'
+    try:
+        with urlopen(Request(url,headers={'Range':'bytes=0-15','Accept-Encoding':'identity','User-Agent':'Mozilla/5.0'}),timeout=8) as r:
+            b=r.read(16)
+        if len(b)<4:return 'TOO_SHORT'
+        k=b[0]
+        prefix=bytes((v^k) for v in b[1:4])
+        return 'prefix_key=%02X jpeg_header=%s proxy=enabled' % (k,'YES' if prefix==b'\xff\xd8\xff' else 'NO')
+    except Exception as exc:
+        return 'ERROR_'+type(exc).__name__
 
 def _chapters(o):
     queue=[o];seen=set()
@@ -623,6 +720,7 @@ class Spider(BaseSpider):
                 if isinstance(pic,str) and pic.startswith(('https://','http://')):
                     rows.append('cover HTTP sample %d: %s' % (idx,_cover_probe(pic)))
                     rows.append('cover repeat sample %d: %s' % (idx,_cover_repeat_probe(pic)))
+                    rows.append('cover codec sample %d: %s' % (idx,_dg_probe_key_prefix(pic)))
                 else:rows.append('cover HTTP sample %d: SKIPPED_NO_URL' % idx)
         except Exception as e:
             rows.append('診斷錯誤: '+e.__class__.__name__+': '+str(e)[:280])
@@ -665,7 +763,7 @@ class Spider(BaseSpider):
                 elif isinstance(ep_hint,dict):ep_hint=ep_hint.get('count') or ''
                 if not ep_hint:ep_hint=d.get('episodeCount') or d.get('totalEpisodes') or ''
                 out.append({'vod_id':v,'vod_name':_string(d,'title','name') or '未命名影片',
-                            'vod_pic':_pic(d),
+                            'vod_pic':_dg_proxy_picture(self,_pic(d)),
                             'vod_remarks':('共%s集'%ep_hint) if ep_hint else ''})
             has_more = data.get('hasMore', False)
             if isinstance(has_more,str):has_more=has_more.lower()=='true'
@@ -713,7 +811,7 @@ class Spider(BaseSpider):
                 plays.append('#'.join(episodes))
             return {'list':[{'vod_id':vid,
                              'vod_name':_string(metadata,'title','name') or _string(drama,'title','name') or '短劇',
-                             'vod_pic':_pic(metadata) or _pic(drama),
+                             'vod_pic':_dg_proxy_picture(self,_pic(metadata) or _pic(drama)),
                              'vod_content':_string(metadata,'description','intro') or _string(drama,'description','intro'),
                              'vod_remarks':'共%d集'%len(chapters),
                              'vod_play_from':'$$$'.join('線路%d'%(x+1) for x in range(route_count)),
@@ -764,7 +862,10 @@ class Spider(BaseSpider):
                 if isinstance(d,dict):
                     d=dict(d);d['source']=_string(d,'source') or SOURCE
                     out.append({'vod_id':'ZG.'+_pack(d),'vod_name':_string(d,'title','name') or '未命名影片',
-                                'vod_pic':_pic(d),'vod_remarks':'搜尋'})
+                                'vod_pic':_dg_proxy_picture(self,_pic(d)),'vod_remarks':'搜尋'})
             return {'list':out,'page':page,'pagecount':page+int(bool(data.get('hasMore'))),'limit':len(out),'total':len(out)}
         except Exception as e:return {'list':[],'page':1,'pagecount':1,'limit':0,'total':0,'msg':str(e)[:200]}
-    def localProxy(self,params):return [404,'text/plain','not implemented']
+    def localProxy(self,params):
+        if params and str(params.get('type','')) == 'zg-dangguo-cover-r30':
+            return _dg_cover_proxy(params)
+        return [404,'text/plain','not implemented']
