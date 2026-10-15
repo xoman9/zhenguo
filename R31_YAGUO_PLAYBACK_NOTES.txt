@@ -1,0 +1,6 @@
+Zhenguo R31 - Yaguo playback sequence repair
+Source: yaguo
+Only active py/芽果_R5_R15_分類恢復.py updated.
+Playback resolve uses shared global monotonic nanosecond sequence protected by shared native gate.
+Keep R30 Dangguo XOR-JPEG proxy and its verified cover repair unchanged.
+Not Android device-tested.
