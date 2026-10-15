@@ -1,0 +1,43 @@
+﻿Zhenguo 線上包 XOR 混淆修檔紀錄
+========================================
+基底版本：R28（整理版 R29）
+紀錄日期：2026-10-15
+檔案位置：與 zhenguo.json 同一層
+紀錄性質：檢視包內實際程式碼及已回報的實機診斷；本次未改動封面解碼、播放或分類程式。
+
+一、已實作 XOR 封面解碼的方案
+----------------------------------------
+方法：HTTP 圖片取得原始 bytes 後，先判斷是否為標準圖片；對符合特定混淆 JPEG 特徵的資料，使用循環 13-byte XOR key：2019ysapp7527。
+還原分支：xor_all（整份資料 XOR）、xor_header（僅前 16 bytes XOR），並檢查 JPEG 起訖標記。成功時圖片代理應回傳 image/jpeg，而非直接把混淆位元組交給 TVBox。
+已實機回報正常：黃果（Cloudfront）的 R8 封面代理／XOR-JPEG 方法；後續不得用尚未驗證的方案覆蓋此修正。
+黃果AI：使用者確認也採 XOR 封面；目前 zhenguo.json 啟用 py/黃果AI_R16_原生題材.py，已核實包含循環金鑰 2019ysapp7527、xor_all、xor_header 程式分支。是否每筆圖片都需要 XOR，仍由程式依圖片內容判斷。
+現役檔案：py/黃果（Cloudfront）_R16_R8封面_六分類.py
+同包可見其他包含同類 XOR 程式碼的啟用站源：城果（短劇）、糖果、JavDB、JavBus、134X。這代表具備相容處理程式，不代表各站源已逐一實機證實需要 XOR、且封面皆已正常。
+備註：py/ 中另有 R7/R8/R9/R12/R13 等歷史檔案；是否生效以 zhenguo.json 實際 api 指向為準，不以檔名是否存在判斷。
+
+二、檔果（dangguo）封面：目前只有診斷，尚未解碼修復
+----------------------------------------
+現役檔案：py/檔果_R5_R15_分類恢復.py
+R24 實機：檔果已恢復播放，播放 sequence 修正必須保留。
+R27 實機：catalog PASS（21 筆），cover 為 str、URL 已解析、vod_pic=SET。
+HTTP：前三筆封面 Range 回傳 206；不帶 Range 回傳 200；前 512 bytes 均非標準 JPEG/PNG/WebP/GIF 檔頭（sig=OTHER），即使 HTTP Content-Type 標示 image/jpeg 也不能證明可直接顯示。
+第 2、3 筆部分抽樣出現位元組均一 XOR 差異的線索，但不同時間 catalog 前三筆不保證對應相同影片／相同 URL。不得據此認定使用單位元組 XOR 或直接使用黃果 13-byte 金鑰。
+R28 已加上同一封面 URL 重複取得並比對的診斷；尚未取得 R28 repeat sample 1～3 結果，未確認檔果封面 XOR 金鑰與轉換方法。
+診斷入口：檔果 → 封面診斷；只在手動開啟時抓取測試資料，不阻塞正常播放。
+
+三、修圖前後的必要驗證
+----------------------------------------
+1. 確認 zhenguo.json 實際引用的站源 Python，而非只改同名舊檔。
+2. 確認原生 catalog 回傳封面欄位（cover）、URL 解析及 TVBox vod_pic 映射。
+3. HTTP 狀態（200/206/403 等）、Content-Type、Redirect、Content-Encoding、Range/非 Range、圖片檔頭（JPEG/PNG/WebP/GIF 等）。
+4. 對「同一張、同一 URL」重複比較密文；若猜測 XOR 金鑰，須以完整 JPEG 結構／圖檔可解碼驗證，而非僅測試頭 3 bytes。
+5. 僅對已辨識格式執行還原；無法驗證的封面不要誤回傳 image/jpeg。
+6. 證實可用後由站源的封面代理輸出正確圖片與 Content-Type；必要時檢查 Referer、User-Agent、Cookie，但診斷記錄中勿洩漏網址簽名、Cookie 或 Token。
+7. 逐一實機確認首頁、分類、詳情封面與播放／切集未退化。
+
+四、R29 本次檔案異動
+----------------------------------------
+新增：XOR 混淆修檔紀錄.txt（與 zhenguo.json 同層）
+修正：Windows 與 Android GitLab 上傳腳本，將本紀錄檔一併同步到 main（自動 push、不詢問 Y/N）。
+不修改：zhenguo.json、全部 py/ 站源、native/ SO、既有圖片代理實作及診斷流程。
+實機驗證：此版本僅增加紀錄，未宣稱檔果封面已修復。

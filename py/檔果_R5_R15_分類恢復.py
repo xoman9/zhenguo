@@ -310,6 +310,46 @@ def _cover_probe(u):
             return ('HTTP_%s'%code) if code is not None else ('ERROR_%s'%type(exc).__name__)
     return 'range=['+probe(True)+'] full=['+probe(False)+']'
 
+
+def _cover_repeat_probe(url):
+    """Manual-only same-URL repeat probe: identify changing XOR masks, not a decoder."""
+    from urllib.parse import urlparse
+    from urllib.request import Request, urlopen
+    from collections import Counter
+    if not isinstance(url,str) or not url.startswith(('https://','http://')):
+        return 'NO_URL'
+    def fetch():
+        headers={'User-Agent':'Mozilla/5.0', 'Accept':'image/avif,image/webp,image/*,*/*;q=0.8',
+                 'Accept-Encoding':'identity', 'Range':'bytes=0-4095'}
+        try:
+            with urlopen(Request(url,headers=headers),timeout=8) as resp:
+                body=resp.read(4096)
+                return body,'HTTP_'+str(getattr(resp,'status',0) or resp.getcode())
+        except Exception as exc:
+            return b'', 'ERROR_'+exc.__class__.__name__
+    a,sa=fetch();b,sb=fetch()
+    n=min(len(a),len(b)); mixed=bytes(x^y for x,y in zip(a[:n],b[:n]))
+    uniform=(n>=64 and len(set(mixed))==1)
+    # Search for a one-byte XOR key producing a genuine standard image prefix,
+    # allowing for short proprietary headers. Not proof of a valid decoded image.
+    magics=((b'\xff\xd8\xff','JPEG'),(b'\x89PNG\r\n\x1a\n','PNG'),(b'GIF89a','GIF'))
+    candidates=[]
+    for name,raw in (('A',a),('B',b)):
+        found=[]
+        for pattern,label in magics:
+            for offset in range(min(256,max(0,len(raw)-len(pattern)+1))):
+                key=raw[offset]^pattern[0]
+                if all((raw[offset+i]^key)==pattern[i] for i in range(len(pattern))):
+                    found.append('%s@%d:key%02x'%(label,offset,key))
+                    if len(found)>=4:break
+            if len(found)>=4:break
+        candidates.append(name+'='+(','.join(found) if found else 'none'))
+    return ('repeat status=%s,%s same_url=YES bytes=%d,%d xor_uniform=%s xor_byte=%s '
+            'xor_distinct=%d magic_candidates=%s')%(
+             sa,sb,len(a),len(b),'YES' if uniform else 'NO',
+             ('%02x'%mixed[0]) if uniform else 'none',len(set(mixed)) if mixed else 0,
+             ';'.join(candidates))
+
 def _chapters(o):
     queue=[o];seen=set()
     for _ in range(32):
@@ -582,6 +622,7 @@ class Spider(BaseSpider):
                     'SET' if isinstance(pic,str) and pic.startswith(('https://','http://')) else 'EMPTY'))
                 if isinstance(pic,str) and pic.startswith(('https://','http://')):
                     rows.append('cover HTTP sample %d: %s' % (idx,_cover_probe(pic)))
+                    rows.append('cover repeat sample %d: %s' % (idx,_cover_repeat_probe(pic)))
                 else:rows.append('cover HTTP sample %d: SKIPPED_NO_URL' % idx)
         except Exception as e:
             rows.append('診斷錯誤: '+e.__class__.__name__+': '+str(e)[:280])

@@ -1,0 +1,1 @@
+R28: Dangguo manual cover repeat/XOR and image signature tests only. Playback unchanged.
