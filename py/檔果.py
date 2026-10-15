@@ -219,11 +219,52 @@ def _string(obj,*keys):
 
 
 def _pic(d):
-    for k in ('cover','coverUrl','cover_url','poster','posterUrl','image','pic','thumbnail'):
-        v=d.get(k) if isinstance(d,dict) else None
-        if isinstance(v,dict):v=v.get('url') or v.get('src') or v.get('image')
-        if isinstance(v,str) and v.startswith(('https://','http://')):return v
-    return ''
+    """Read cover URLs from native records only; never make additional requests."""
+    if not isinstance(d, (dict, list)):
+        return ''
+    preferred = ('cover','coverUrl','cover_url','coverImage','coverImg',
+                 'coverPath','poster','posterUrl','poster_url','image','imageUrl',
+                 'image_url','images','img','imgUrl','img_url','pic','picUrl',
+                 'pic_url','picture','thumbnail','thumbnailUrl','thumb',
+                 'thumbUrl','verticalCover','vertical_cover','verticalPoster',
+                 'horizontalCover','horizontal_cover','dramaCover','bookCover',
+                 'videoCover','vod_pic','url','src','original','large','medium')
+    wrappers = ('data','result','payload','detail','drama','metadata',
+                'info','video','item','resource','pictureInfo','coverInfo')
+    seen=set()
+    def valid(v):
+        if not isinstance(v,str):return ''
+        v=v.strip().replace('\\/','/')
+        if v.startswith('//'):v='https:'+v
+        if v.startswith(('https://','http://')):
+            return v
+        return ''
+    def probe(value,depth):
+        if depth>5 or id(value) in seen:return ''
+        if isinstance(value,str):return valid(value)
+        if not isinstance(value,(dict,list,tuple)):return ''
+        seen.add(id(value))
+        if isinstance(value,dict):
+            for key in preferred:
+                if key in value:
+                    found=probe(value[key],depth+1)
+                    if found:return found
+            for key in wrappers:
+                if key in value:
+                    found=probe(value[key],depth+1)
+                    if found:return found
+            # Search likely cover/photo keys, but avoid episode/play URLs.
+            for key,child in value.items():
+                lk=str(key).lower()
+                if any(h in lk for h in ('cover','poster','thumb','image','picture','photo')):
+                    found=probe(child,depth+1)
+                    if found:return found
+        else:
+            for child in value[:8]:
+                found=probe(child,depth+1)
+                if found:return found
+        return ''
+    return probe(d,0)
 
 
 def _chapters(o):
