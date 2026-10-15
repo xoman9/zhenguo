@@ -513,6 +513,44 @@ def _zg_aes_cover(raw):
 
     return result if _zg_cover_magic(result) else None
 
+
+# ZG26 optional native AES acceleration. Preserve the original decoder.
+_ZG26_OLD_AES = _zg_aes_cover
+_ZG26_AES_LIB = None
+try:
+    from Crypto.Cipher import AES as _ZG26_AES_LIB
+except ImportError:
+    try:
+        from Cryptodome.Cipher import AES as _ZG26_AES_LIB
+    except ImportError:
+        pass
+
+def _zg_aes_cover(raw):
+    if _ZG26_AES_LIB is None:
+        return _ZG26_OLD_AES(raw)
+    try:
+        data = raw[16:] if raw.startswith(b'Salted__') else raw
+        if not data or len(data) % 16:
+            return _ZG26_OLD_AES(raw)
+        cipher = _ZG26_AES_LIB.new(
+            b'f5d965df75336270',
+            _ZG26_AES_LIB.MODE_CBC,
+            b'97b60394abc2fbe1'
+        )
+        decoded = cipher.decrypt(data)
+        if not _zg_cover_magic(decoded):
+            return _ZG26_OLD_AES(raw)
+        pad = decoded[-1]
+        if not (1 <= pad <= 16 and
+                decoded.endswith(bytes([pad]) * pad)):
+            return _ZG26_OLD_AES(raw)
+        _ZG_COVER_COUNTS['aes_fast'] = (
+            _ZG_COVER_COUNTS.get('aes_fast', 0) + 1
+        )
+        return decoded[:-pad]
+    except Exception:
+        return _ZG26_OLD_AES(raw)
+
 def _zg_deobfuscate_cover(raw):
     if _zg_cover_magic(raw):
         return raw, 'plain'
@@ -651,7 +689,7 @@ def _zg_poster_proxy_url(self,url):
         return url
     import base64,zlib
     encoded=base64.urlsafe_b64encode(zlib.compress(url.encode('utf8'),9)).decode('ascii').rstrip('=')
-    params={'type':'zg-cover-r25','u':encoded}
+    params={'type':'zg-cover-r26','u':encoded}
     try:
         proxy,mode=_zg_proxy_url_with_params(self,params)
         _ZG_COVER_COUNTS['proxied']+=1
@@ -1160,6 +1198,72 @@ def _zg_hg3_resolve(flag, token, expected_source):
         return {'parse':1,'url':'','header':{},
                 'msg':'%s HG3 %s: %s'%(expected_source,stage,detail[:230])}
 
+
+# ZG26 bounded successful-image cache. Failures are never cached.
+from collections import OrderedDict as _ZG26OrderedDict
+
+_ZG26_CACHE = _ZG26OrderedDict()
+_ZG26_LOCK = threading.RLock()
+_ZG26_BYTES = 0
+_ZG26_ORIGINAL_PROXY = _zg_cover_proxy
+
+def _zg_cover_proxy(params):
+    global _ZG26_BYTES
+    ref = str((params or {}).get('u') or '')
+    if not ref:
+        return _ZG26_ORIGINAL_PROXY(params)
+
+    key = hashlib.sha256(ref.encode('utf-8')).hexdigest()
+    now = time.monotonic()
+
+    with _ZG26_LOCK:
+        for old, row in list(_ZG26_CACHE.items()):
+            if row[0] <= now:
+                _ZG26_BYTES -= len(row[2])
+                del _ZG26_CACHE[old]
+
+        row = _ZG26_CACHE.get(key)
+        if row:
+            _ZG26_CACHE.move_to_end(key)
+            _ZG_COVER_COUNTS['cache_hit'] = (
+                _ZG_COVER_COUNTS.get('cache_hit', 0) + 1
+            )
+            return [
+                200, row[1], row[2],
+                {'Cache-Control': 'private, max-age=300'}
+            ]
+
+    response = _ZG26_ORIGINAL_PROXY(params)
+    if (not isinstance(response, (list, tuple))
+            or len(response) < 3
+            or response[0] != 200
+            or not isinstance(response[2], bytes)
+            or len(response[2]) < 256
+            or response[2] == _ZG_SAFE_PNG):
+        return response
+
+    mime = str(response[1])
+    if not mime.startswith('image/'):
+        return response
+
+    payload = response[2]
+    if len(payload) <= 2 * 1024 * 1024:
+        with _ZG26_LOCK:
+            previous = _ZG26_CACHE.pop(key, None)
+            if previous:
+                _ZG26_BYTES -= len(previous[2])
+            _ZG26_CACHE[key] = (now + 300, mime, payload)
+            _ZG26_BYTES += len(payload)
+            while len(_ZG26_CACHE) > 32 or _ZG26_BYTES > 12 * 1024 * 1024:
+                _, evicted = _ZG26_CACHE.popitem(last=False)
+                _ZG26_BYTES -= len(evicted[2])
+
+    return [
+        200, mime, payload,
+        {'Cache-Control': 'private, max-age=300',
+         'X-ZG-Cover': 'R26'}
+    ]
+
 class Spider(BaseSpider):
     def __init__(self):
         self.source=SOURCE
@@ -1378,18 +1482,91 @@ class Spider(BaseSpider):
             except Exception as e:
                 rows.append(action+': unsupported/error '+str(e)[:260])
         return '\n'.join(rows)
-    def _r16_topic_catalog(self,topic,page):
-        # Query is allowed, but validation uses actual LIVE item metadata.
-        data=self._native_catalog(page,query=topic)
-        matching=[]
-        for item in (data.get('items') or [])[:300]:
-            if not isinstance(item,dict):continue
-            tags=_r16_record_labels(item)
-            if _r16_norm(topic) in tags:
-                matching.append(item)
-        data=dict(data)
-        data['items']=matching
-        return data
+
+    def _r16_topic_catalog(self, topic, page):
+        wanted = _r16_norm(topic)
+        queried = self._native_catalog(page, query=topic)
+        records = queried.get('items') or []
+        if not isinstance(records, list):
+            raise RuntimeError('Invalid topic catalog')
+
+        matched = [
+            item for item in records
+            if isinstance(item, dict)
+            and wanted in _r16_record_labels(item)
+        ]
+        if matched:
+            result = dict(queried)
+            result['items'] = matched
+            return result
+
+        baseline = self._native_catalog(page)
+        base_items = baseline.get('items') or []
+
+        def identity(rows):
+            return {
+                (_string(x, 'sourceId', 'id', 'dramaId'),
+                 _string(x, 'title', 'name'))
+                for x in rows if isinstance(x, dict)
+            }
+
+        base_ids = identity(base_items)
+
+        # A distinct native query result is valid even without tags.
+        if records and identity(records) != base_ids:
+            return queried
+
+        # Check actual category IDs previously returned by the native core.
+        for category in self._saved_categories():
+            if _r16_norm(category.get('name')) != wanted:
+                continue
+            try:
+                result = self._native_catalog(
+                    page, category=category['id'])
+                rows = result.get('items') or []
+                if isinstance(rows, list) and rows and identity(rows) != base_ids:
+                    return result
+            except Exception:
+                pass
+
+        # Use actual provider metadata when available.
+        local = [
+            item for item in base_items
+            if isinstance(item, dict)
+            and wanted in _r16_record_labels(item)
+        ]
+        if local:
+            result = dict(baseline)
+            result['items'] = local
+            result['hasMore'] = False
+            return result
+
+        result = dict(queried)
+        result['items'] = []
+        result['_zg_topic_error'] = (
+            'Native catalog returned no verifiable items for topic: ' + topic
+        )
+        return result
+
+    def _zg26_paged_catalog(self, page, category='', topic=''):
+        # Reuse the first complete snapshot for local 24-item paging.
+        if topic:
+            first = self._r16_topic_catalog(topic, 1)
+        else:
+            first = self._native_catalog(1, category=category)
+
+        rows = first.get('items') or []
+        complete = (
+            isinstance(rows, list)
+            and len(rows) > 24
+            and not _r16_has_more(first)
+        )
+        if page == 1 or complete:
+            return first
+
+        if topic:
+            return self._r16_topic_catalog(topic, page)
+        return self._native_catalog(page, category=category)
 
     def categoryContent(self,tid,pg,filter=False,extend=None):
         try:page=max(1,int(pg or 1))
@@ -1410,15 +1587,29 @@ class Spider(BaseSpider):
                 if label not in known:
                     return {'list':[],'page':page,'pagecount':page,
                             'limit':0,'total':0,'msg':'未知黃果題材'}
-                data=self._r16_topic_catalog(label,page)
+                data=self._zg26_paged_catalog(page,topic=label)
             else:
-                data=self._native_catalog(page,cat)
+                data=self._zg26_paged_catalog(page,category=cat)
+
+            if data.get('_zg_topic_error'):
+                message = data['_zg_topic_error']
+                vid = 'ZGDIAG.' + _pack({'report': message})
+                return {
+                    'list': [{
+                        'vod_id': vid,
+                        'vod_name': 'Classification unavailable - tap for details',
+                        'vod_pic': '',
+                        'vod_remarks': 'Native topic not verified'
+                    }],
+                    'page': page, 'pagecount': page,
+                    'limit': 1, 'total': 1
+                }
             arr=data.get('items') or []
             if not isinstance(arr,list):raise RuntimeError('items 非 list')
             # Some APK catalogs return 1000+ items on every page. Bound poster
             # detail lookups and render a genuine local window instead of 2495 images.
             snapshot_len = len(arr)
-            snapshot_mode = snapshot_len > 300
+            snapshot_mode = ((snapshot_len > 24 and not _r16_has_more(data)) or snapshot_len > 300)
             if snapshot_mode:
                 start=(page-1)*24
                 arr=arr[start:start+24]
@@ -1519,7 +1710,7 @@ class Spider(BaseSpider):
             return {'list':out,'page':page,'pagecount':page+int(bool(data.get('hasMore'))),'limit':len(out),'total':len(out)}
         except Exception as e:return {'list':[],'page':1,'pagecount':1,'limit':0,'total':0,'msg':str(e)[:200]}
     def localProxy(self,params):
-        if params and str(params.get('type','')) in ('zg-cover-r7','zg-cover-r8','zg-cover-r12','zg-cover-r25'):
+        if params and str(params.get('type','')) in ('zg-cover-r7','zg-cover-r8','zg-cover-r12','zg-cover-r26'):
             try:return _zg_cover_proxy(params)
             except Exception as exc:return _zg_fail_image('localProxy '+type(exc).__name__)
         return [404,'text/plain','not implemented']
@@ -1597,3 +1788,5 @@ Spider._native_catalog = _zg_fast_native_catalog
 # ZG_CATALOG_FAST_V1_END
 
 # ZG_HGAI_COVER_R25
+
+# ZG_FIX26
