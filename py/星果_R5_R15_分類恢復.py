@@ -529,19 +529,23 @@ class Spider(BaseSpider):
         p=str(id or '')
         if not p.startswith('ZGP.'):
             return {'parse':1,'url':'','msg':'非 zhenguo 原生集數 ID'}
-        global _SEQ
         try:
             dat=_unpack(p[4:]);r=int(dat.get('r',0))
             if str(flag or '').startswith('線路'):
                 try:r=int(str(flag)[2:])-1
                 except Exception:pass
-            with _SYNC:
-                _SEQ=max(_SEQ+1,int(time.time()*1000000))
-                seq=_SEQ
-            req={'action':'resolve','source':_string(dat['d'],'source') or SOURCE,'drama':dat['d'],
-                 'chapter':dat['c'],'index':int(dat['i']),
-                 'quality':0,'route':r,'sequence':seq}
-            data=_native(req)
+            # Match the R32 Heguo native resolve sequence and lock.
+            with _NATIVE_GATE:
+                name='_zhenguo_0248_global_playback_sequence'
+                previous=int(getattr(builtins,name,0))
+                clock=getattr(time,'time_ns',None)
+                candidate=int(clock()) if callable(clock) else int(time.time()*1000000000)
+                seq=max(candidate,previous+1)
+                setattr(builtins,name,seq)
+                req={'action':'resolve','source':_string(dat['d'],'source') or SOURCE,'drama':dat['d'],
+                     'chapter':dat['c'],'index':int(dat['i']),
+                     'quality':0,'route':r,'sequence':seq}
+                data=_native(req)
             if not isinstance(data,dict):raise RuntimeError('resolve 無有效回傳內容')
             url=str(data.get('url') or '')
             if not url.startswith(('https://','http://')):

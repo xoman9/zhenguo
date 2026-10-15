@@ -1,0 +1,7 @@
+Zhenguo R33 - Xingguo playback-only fix
+Base: R32; source: xingguo.
+Changed active spider: py/星果_R5_R15_分類恢復.py
+Use global nanosecond playback sequence protected by _NATIVE_GATE (same logic as verified R32 Heguo).
+Preserve native source, routes, chapter payload, covers, listing and categories.
+Keep verified R32 Heguo and R30 Dangguo bytes unchanged, including XOR cover record.
+Android device playback still needs verification.
