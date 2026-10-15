@@ -493,6 +493,7 @@ class Spider(BaseSpider):
         classes.extend({'type_id':SOURCE+':'+x['id'],'type_name':x['name']}
                        for x in self._visible_categories())
         classes.append({'type_id':SOURCE+':__categories__','type_name':'分類查詢／診斷'})
+        classes.append({'type_id':SOURCE+':__posterdiag__','type_name':'封面診斷'})
         return {'class':classes,'filters':{}}
     def homeVideoContent(self):return {'list':[]}
     def _native_catalog(self,page=1,category='',query=''):
@@ -559,10 +560,42 @@ class Spider(BaseSpider):
             except Exception as e:
                 rows.append(action+': unsupported/error '+str(e)[:260])
         return '\n'.join(rows)
+    def _poster_diag(self):
+        # On-demand only: no image probes or extra catalog requests on normal browsing.
+        rows=['封面診斷 '+SITE_NAME, '來源 '+SOURCE,
+              '說明: 僅在手動點開此診斷時執行封面 HTTP 測試。',
+              '圖片 URL 不直接顯示，以免洩漏簽名參數。']
+        try:
+            _initialize()
+            data=self._native_catalog(1)
+            items=data.get('items') or []
+            rows.append('catalog: PASS; items='+str(len(items) if isinstance(items,list) else 'invalid'))
+            if not isinstance(items,list):return '\n'.join(rows)
+            for idx,item in enumerate(items[:3],1):
+                if not isinstance(item,dict):continue
+                original=item.get('cover')
+                pic=_pic(item)
+                typ=type(original).__name__
+                size=len(original) if isinstance(original,(str,dict,list)) else 0
+                rows.append('cover sample %d: field=cover raw_type=%s size=%d parsed=%s vod_pic=%s' % (
+                    idx,typ,size,'YES' if bool(pic) else 'NO',
+                    'SET' if isinstance(pic,str) and pic.startswith(('https://','http://')) else 'EMPTY'))
+                if isinstance(pic,str) and pic.startswith(('https://','http://')):
+                    rows.append('cover HTTP sample %d: %s' % (idx,_cover_probe(pic)))
+                else:rows.append('cover HTTP sample %d: SKIPPED_NO_URL' % idx)
+        except Exception as e:
+            rows.append('診斷錯誤: '+e.__class__.__name__+': '+str(e)[:280])
+        return '\n'.join(rows)
     def categoryContent(self,tid,pg,filter=False,extend=None):
         try:page=max(1,int(pg or 1))
         except Exception:page=1
         tid=str(tid or '')
+        if tid==SOURCE+':__posterdiag__':
+            txt=self._poster_diag()
+            v='ZGDIAG.'+_pack({'report':txt})
+            return {'list':[{'vod_id':v,'vod_name':'封面診斷 '+SITE_NAME,'vod_pic':'',
+                             'vod_remarks':'來源 '+SOURCE+'，點入查看'}],
+                    'page':1,'pagecount':1,'limit':1,'total':1}
         if tid==SOURCE+':__categories__':
             text=self._diag()
             v='ZGDIAG.'+_pack({'report':text})

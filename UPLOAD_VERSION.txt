@@ -1,1 +1,1 @@
-R26: Dangguo manual image format diagnostics; R24 playback unchanged.
+R27 Cover diagnostic dedicated entry
