@@ -1,1 +1,1 @@
-R24: dangguo playback sequence and cover HTTP diagnostics
+R25: Dangguo cover diagnostics only; R24 playback unchanged.
