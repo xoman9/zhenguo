@@ -220,6 +220,13 @@ def _pic(d):
     def url(v):
         if not isinstance(v,str):return ''
         x=_html_unescape(v.strip().replace('\\/','/')).replace('\\u0026','&')
+        # Native APIs sometimes serialize/percent-encode an entire image URL.
+        # Decode only bounded wrappers; do not guess a host for relative paths.
+        from urllib.parse import unquote as _unquote
+        for _ in range(2):
+            if x.lower().startswith(('https%3a%2f%2f','http%3a%2f%2f')):
+                x=_unquote(x)
+            else:break
         if x.startswith('//'):x='https:'+x
         if x.startswith('http://') or x.startswith('https://'):
             # Avoid treating videos as artwork.
@@ -231,8 +238,12 @@ def _pic(d):
         if isinstance(v,str):
             direct=url(v)
             if direct:return direct
-            if v.lstrip().startswith(('{','[')) and len(v)<120000:
-                try:return scan(json.loads(v),depth+1)
+            # Native transport can wrap JSON once more as a JSON string,
+            # e.g. '\"{...}\"' or '\"https://...\"'.
+            if v.lstrip().startswith(('{','[','\"')) and len(v)<120000:
+                try:
+                    parsed=json.loads(v)
+                    if parsed!=v:return scan(parsed,depth+1)
                 except Exception:pass
             return ''
         if not isinstance(v,(dict,list,tuple)):return ''
@@ -472,6 +483,25 @@ class Spider(BaseSpider):
             rows.append('response keys: '+', '.join(r.keys()))
             if isinstance(items,list) and items and isinstance(items[0],dict):
                 rows.append('first item fields: '+', '.join(items[0].keys()))
+                # Never display raw URLs or authorization tokens in diagnostics.
+                # Field presence alone does not establish that TVBox got an image URL.
+                for idx, item in enumerate(items[:3]):
+                    if not isinstance(item,dict):continue
+                    raw=item.get('cover')
+                    pic=_pic(item)
+                    typ=type(raw).__name__
+                    size=len(raw) if isinstance(raw,(str,dict,list)) else 0
+                    kind='empty'
+                    if isinstance(raw,str) and raw.strip():
+                        r0=raw.strip().lower()
+                        if r0.startswith(('https://','http://')):kind='http-url'
+                        elif r0.startswith('//'):kind='protocol-relative'
+                        elif r0.startswith(('{','[')):kind='json-text'
+                        elif r0.startswith(('https%3a','http%3a')):kind='percent-encoded-url'
+                        elif r0.startswith('data:'):kind='data-uri'
+                        else:kind='other-text'
+                    elif isinstance(raw,(dict,list)):kind='structured'
+                    rows.append('cover sample %d: type=%s size=%d kind=%s parsed=%s'%(idx+1,typ,size,kind,'YES' if pic else 'NO'))
         except Exception as e:rows.append('catalog: FAIL '+str(e)[:270])
         # Probe only documented-looking actions and report failure as such.
         for action in ('categories','sources'):

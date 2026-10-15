@@ -1,0 +1,12 @@
+Zhenguo R23 Dangguo Cover Diagnostic / Active Path Fix
+
+Source: Zhenguo R22 Android/Windows
+Only changed station: py/檔果_R5_R15_分類恢復.py
+WHY: zhenguo.json selects this R15 station file, NOT py/檔果.py.
+Changes: parse nested JSON string and percent-encoded absolute image URL;
+add privacy-safe cover samples to category diagnostic (first 3 native items).
+No extra network requests; native playback, category, SO and other channels unchanged.
+If cover sample says parsed=YES but the picture is still blank,
+inspect network image response/anti-hotlink handling on Android.
+If parsed=NO, provide the new cover sample diagnostics (no URLs/tokens disclosed).
+Not Android device verified.
