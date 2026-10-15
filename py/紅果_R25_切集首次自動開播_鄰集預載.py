@@ -1323,6 +1323,137 @@ def _r29_public_web_fallback(ref):
     return None
 # HG_R29_PUBLIC_WEB_END
 
+# HG_R30_PUBLIC_WEB_START
+# Public playback page fallback; never reuses tokens, cookies, or protected keys.
+def _r30_public_web_fallback(ref):
+    import ipaddress
+    import html as _html
+    from urllib.parse import urlsplit
+    from urllib.error import HTTPError, URLError
+    if not isinstance(ref, dict) or not isinstance(ref.get('d'), dict) or not isinstance(ref.get('c'), dict):
+        return None, 'INVALID_REF'
+    drama, episode = ref['d'], ref['c']
+    def numeric_id(obj, fields):
+        for key in fields:
+            val = str(obj.get(key) or '').strip()
+            if re.fullmatch(r'[0-9]{1,32}', val):
+                return val
+        return ''
+    sid = numeric_id(drama, ('sourceId', 'source_id', 'series_id', 'id'))
+    vid = numeric_id(episode, ('sourceId', 'videoId', 'video_id', 'vid', 'id'))
+    if not sid or not vid:
+        return None, 'ID_MISSING'
+    # The public web player uses /player/{seriesID}; the old R29 probe
+    # incorrectly appended a second /{videoID} path component.
+    base = 'https://novelquickapp.com'
+    page_url = base + '/player/' + sid
+    headers = {'User-Agent': 'Mozilla/5.0', 'Accept': 'text/html,application/json'}
+    try:
+        with urlopen(Request(page_url, headers=headers), timeout=9) as response:
+            effective = urlsplit(response.geturl())
+            if effective.scheme != 'https' or (effective.hostname or '').lower() not in (
+                    'novelquickapp.com', 'www.novelquickapp.com', 'applink.novelquickapp.com'):
+                return None, 'REDIRECT'
+            mime = (response.headers.get('Content-Type') or '').lower()
+            if not any(x in mime for x in ('text/html', 'application/json', 'text/plain')):
+                return None, 'CONTENT_TYPE'
+            payload = response.read(1024 * 1024 + 1)
+    except HTTPError as ex:
+        return None, 'HTTP_%d' % int(ex.code)
+    except (URLError, TimeoutError):
+        return None, 'NETWORK'
+    except Exception:
+        return None, 'FETCH_ERROR'
+    if len(payload) > 1024 * 1024:
+        return None, 'PAGE_TOO_LARGE'
+    text = _html.unescape(payload.decode('utf-8', 'replace'))
+    candidates = []
+    dec = json.JSONDecoder()
+    for m in re.finditer(r'(?:window\.)?_ROUTER_DATA\s*=\s*', text):
+        try:
+            candidates.append(dec.raw_decode(text[m.end():].lstrip())[0])
+        except Exception:
+            pass
+    for m in re.finditer(r'<script[^>]*type=["\']application/json["\'][^>]*>(.*?)</script>', text, re.I | re.S):
+        try:
+            candidates.append(json.loads(m.group(1)))
+        except Exception:
+            pass
+    try:
+        candidates.append(json.loads(text))
+    except Exception:
+        pass
+    if not candidates:
+        return None, 'NO_STRUCTURED_JSON'
+    def valid_media(url):
+        if not isinstance(url, str) or len(url) > 8192:
+            return False
+        u = urlsplit(url.strip())
+        if u.scheme not in ('https', 'http') or not u.hostname or u.username or u.password:
+            return False
+        host = u.hostname.lower().strip('.')
+        if host in ('localhost',) or host.endswith(('.local', '.internal')):
+            return False
+        try:
+            if not ipaddress.ip_address(host).is_global:
+                return False
+        except ValueError:
+            pass
+        return 'preview' not in u.path.lower() and not u.path.lower().endswith((
+            '.html', '.htm', '.jpg', '.png', '.webp', '.gif', '.js', '.css'))
+    def media_from_info(info):
+        if not isinstance(info, dict) or info.get('drm') or info.get('is_encrypted'):
+            return None
+        encrypted = info.get('encrypt_info') or info.get('encryption')
+        if isinstance(encrypted, dict) and any(encrypted.get(k) for k in ('spade_a', 'encrypt', 'drm')):
+            return None
+        for key in ('main_url', 'backup_url', 'backup_url_1', 'backup_url_2', 'backup_urls', 'url_list'):
+            v = info.get(key)
+            if isinstance(v, str) and valid_media(v):
+                return v.strip()
+            if isinstance(v, list):
+                for item in v[:12]:
+                    if isinstance(item, str) and valid_media(item):
+                        return item.strip()
+        return None
+    # Identity validation must follow the same series/episode subtree; never
+    # select an unrelated URL simply because IDs appear elsewhere in the page.
+    def first_id(obj, keys):
+        for k in keys:
+            if k in obj and isinstance(obj[k], (str, int)):
+                return str(obj[k]).strip()
+        return None
+    series_keys = ('series_id', 'seriesId', 'book_id', 'bookId')
+    video_keys = ('video_id', 'videoId', 'vid', 'item_id', 'itemId')
+    for root in candidates[:12]:
+        queue = [(root, False, False, 0)]
+        seen = set()
+        while queue and len(seen) < 500:
+            obj, sid_ok, vid_ok, depth = queue.pop(0)
+            if depth > 16 or id(obj) in seen:
+                continue
+            seen.add(id(obj))
+            if isinstance(obj, dict):
+                s = first_id(obj, series_keys)
+                v = first_id(obj, video_keys)
+                if s is not None and s != sid:
+                    continue
+                if v is not None and v != vid:
+                    continue
+                sid_ok = sid_ok or s == sid
+                vid_ok = vid_ok or v == vid
+                if sid_ok and vid_ok:
+                    candidate = media_from_info(obj.get('video_player_info'))
+                    if candidate:
+                        return candidate, 'MEDIA_MATCH'
+                queue.extend((child, sid_ok, vid_ok, depth+1)
+                             for child in obj.values() if isinstance(child, (dict, list)))
+            elif isinstance(obj, list):
+                queue.extend((child, sid_ok, vid_ok, depth+1)
+                             for child in obj[:50] if isinstance(child, (dict, list)))
+    return None, 'NO_EPISODE_MEDIA'
+# HG_R30_PUBLIC_WEB_END
+
 class Spider(BaseSpider):
     def __init__(self):
         self.source=SOURCE
@@ -1862,6 +1993,24 @@ class Spider(BaseSpider):
         except Exception as e:
             # Never leak URLs, decryption keys or cookies to the player UI.
             # HG_R29_HANDLER_START
+            # HG_R30_HANDLER_START
+            try:
+                public_url, public_status = _r30_public_web_fallback(locals().get('dat'))
+                if public_url:
+                    path = urlparse(public_url).path.lower()
+                    result = {'parse': 0, 'url': public_url,
+                              'header': {}}
+                    if path.endswith('.m3u8'):
+                        result['format'] = 'application/x-mpegURL'
+                    elif path.endswith('.mp4'):
+                        result['format'] = 'video/mp4'
+                    return result
+            except Exception:
+                public_status = 'FALLBACK_EXCEPTION'
+            # Visible diagnostic label proves this specific Python branch was executed.
+            # The native core's original error is preserved after the sanitized label.
+            e = RuntimeError('[HG-R30:%s] %s' % (str(public_status)[:40], str(e)))
+            # HG_R30_HANDLER_END
             try:
                 # Only after the native resolve fails, try a public unauthenticated page.
                 # Never bypass official authorization or DRM.
