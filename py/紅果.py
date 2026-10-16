@@ -200,6 +200,128 @@ def _initialize():
         _INIT=True
 
 
+
+# R36 isolated HongguoTV 0.1.12 experimental fallback for PLAYBACK ONLY.
+# Keep the zhenguo catalog/detail provider and shared core untouched.
+_HG_TV_SO_NAME = 'libduanju_hongguotv_0112.so'
+_HG_TV_SO_SIZE = 15523632
+_HG_TV_SO_SHA = '7ea17def5cc0d66b0d9814531715a2bbe54e53528d2641c7e08b29e00870450a'
+_HG_TV_LIB = None
+_HG_TV_LOCK = threading.RLock()
+
+def _hg_r36_log(message):
+    try:
+        p = os.path.join(_cache_dir(), 'hongguo_r36.log')
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p,'a',encoding='utf-8') as f:
+            f.write(time.strftime('%Y-%m-%d %H:%M:%S')+' '+str(message)[:650]+'\n')
+    except Exception:
+        pass
+
+def _hg_r36_load():
+    global _HG_TV_LIB
+    if _HG_TV_LIB is not None:
+        return _HG_TV_LIB
+    with _HG_TV_LOCK:
+        if _HG_TV_LIB is not None:
+            return _HG_TV_LIB
+        paths = [
+            os.path.join(os.path.dirname(__file__), '..', 'native', 'arm64-v8a', _HG_TV_SO_NAME),
+            '/storage/emulated/0/oktv/native/arm64-v8a/'+_HG_TV_SO_NAME,
+            '/storage/emulated/0/zhenguo/native/arm64-v8a/'+_HG_TV_SO_NAME,
+        ]
+        source = next((p for p in paths if os.path.isfile(p)), None)
+        if not source:
+            # Online-pack deployment: fetch only the hash-pinned standalone red-fruit core.
+            online = ROOT_URL + _HG_TV_SO_NAME
+            download_dir=os.path.join(_cache_dir(),'hongguo_r36')
+            os.makedirs(download_dir,exist_ok=True)
+            source=os.path.join(download_dir,_HG_TV_SO_NAME)
+            if not os.path.isfile(source) or os.stat(source).st_size!=_HG_TV_SO_SIZE:
+                temp=source+'.part'
+                h=hashlib.sha256()
+                count=0
+                try:
+                    with urlopen(Request(online,headers={'User-Agent':'zhenguo/0.2.248'}),timeout=30) as response,open(temp,'wb') as f:
+                        if urlparse(response.geturl()).scheme.lower()!='https':
+                            raise RuntimeError('SO redirect not HTTPS')
+                        for buf in iter(lambda:response.read(1024*1024),b''):
+                            count+=len(buf)
+                            if count>_HG_TV_SO_SIZE:raise RuntimeError('SO exceeds pinned size')
+                            h.update(buf);f.write(buf)
+                    if count!=_HG_TV_SO_SIZE or h.hexdigest()!=_HG_TV_SO_SHA:
+                        raise RuntimeError('SO online signature mismatch')
+                    os.chmod(temp,0o500)
+                    os.replace(temp,source)
+                finally:
+                    try:os.remove(temp)
+                    except OSError:pass
+        if os.stat(source).st_size != _HG_TV_SO_SIZE:
+            raise RuntimeError('R36 isolated SO size mismatch')
+        # Hash streamed to avoid large allocation on Android.
+        digest=hashlib.sha256()
+        with open(source,'rb') as f:
+            for buf in iter(lambda:f.read(1024*1024),b''):
+                digest.update(buf)
+        if digest.hexdigest() != _HG_TV_SO_SHA:
+            raise RuntimeError('R36 isolated SO hash mismatch')
+        dst_dir=os.path.join(_cache_dir(),'hongguo_r36')
+        os.makedirs(dst_dir,exist_ok=True)
+        dst=os.path.join(dst_dir,_HG_TV_SO_NAME)
+        if not os.path.isfile(dst) or os.stat(dst).st_size!=_HG_TV_SO_SIZE:
+            tmp=dst+'.tmp'
+            with open(source,'rb') as inp,open(tmp,'wb') as output:
+                for buf in iter(lambda:inp.read(1024*1024),b''):
+                    output.write(buf)
+            os.chmod(tmp,0o500)
+            os.replace(tmp,dst)
+        lib=ctypes.CDLL(dst)
+        lib.DuanjuRequest.argtypes=[ctypes.c_char_p]
+        lib.DuanjuRequest.restype=ctypes.c_void_p
+        lib.DuanjuFree.argtypes=[ctypes.c_void_p]
+        lib.DuanjuFree.restype=None
+        _HG_TV_LIB=lib
+        _hg_r36_log('SO loaded '+dst)
+        return lib
+
+def _hg_r36_call(req):
+    lib=_hg_r36_load()
+    raw=json.dumps(req,ensure_ascii=False,separators=(',',':')).encode('utf8')
+    with _HG_TV_LOCK:
+        ptr=lib.DuanjuRequest(raw)
+        if not ptr:
+            raise RuntimeError('DuanjuRequest returned NULL')
+        try:
+            text=ctypes.string_at(ptr).decode('utf-8','replace')
+        finally:
+            lib.DuanjuFree(ptr)
+    obj=json.loads(text)
+    if isinstance(obj,dict) and obj.get('ok') is False:
+        raise RuntimeError(str(obj.get('error','unknown native error'))[:200])
+    return obj.get('data',obj) if isinstance(obj,dict) else obj
+
+def _hg_r36_try_resolve(req):
+    # Experimental; this APK core previously returned not-ready to bare commands.
+    # Initialize once per invocation, then try the exact same resolver request.
+    _hg_r36_log('resolve fallback start')
+    try:
+        directory=os.path.join(_cache_dir(),'hongguo_r36','core_data')
+        os.makedirs(directory,exist_ok=True)
+        try:
+            init=_hg_r36_call({'action':'initialize','directory':directory})
+            _hg_r36_log('initialize '+str(init)[:180])
+        except Exception as e:
+            _hg_r36_log('initialize error '+str(e)[:180])
+        data=_hg_r36_call(req)
+        if isinstance(data,dict) and isinstance(data.get('url'),str) and data['url'].startswith(('http://','https://')):
+            _hg_r36_log('resolve success')
+            return data
+        _hg_r36_log('resolve empty '+str(data)[:240])
+    except Exception as e:
+        _hg_r36_log('resolve exception '+str(e)[:300])
+    return None
+
+
 def _pack(o):
     raw=json.dumps(o,ensure_ascii=False,separators=(',',':')).encode('utf8')
     return base64.urlsafe_b64encode(zlib.compress(raw,6)).decode('ascii').rstrip('=')
@@ -525,8 +647,18 @@ class Spider(BaseSpider):
             req={'action':'resolve','source':_string(dat['d'],'source') or SOURCE,'drama':dat['d'],
                  'chapter':dat['c'],'index':int(dat['i']),
                  'quality':0,'route':r,'sequence':seq}
-            data=_native(req)
-            if not isinstance(data,dict):raise RuntimeError('resolve 無有效回傳內容')
+            primary_error=None
+            try:
+                data=_native(req)
+            except Exception as primary_exc:
+                primary_error=str(primary_exc)
+                data=None
+            if not isinstance(data,dict) or not str(data.get('url') or '').startswith(('https://','http://')):
+                _hg_r36_log('primary resolve empty '+str(primary_error or data)[:260])
+                fallback=_hg_r36_try_resolve(req)
+                if isinstance(fallback,dict):data=fallback
+            if not isinstance(data,dict):
+                raise RuntimeError('resolve 無有效回傳內容; 原版錯誤='+str(primary_error)[:160])
             url=str(data.get('url') or '')
             if not url.startswith(('https://','http://')):
                 raise RuntimeError('原生核心未提供合法播放網址，不用試看補正片')
