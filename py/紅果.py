@@ -3495,7 +3495,7 @@ class Spider(_BaseSpider):
         now=time.time()
         with self._catalog_lock:
             cached=self._catalog_cache.get(key)
-            if cached and now-cached[0]<30:
+            if cached and now-cached[0]<180:
                 return cached[1],cached[2]
             if cached:
                 self._catalog_cache.pop(key,None)
@@ -3567,7 +3567,7 @@ class Spider(_BaseSpider):
         # (including different topic search strings) and 48 pages overall.
         with self._catalog_lock:
             for existing,entry in list(self._catalog_cache.items()):
-                if now-entry[0]>=30:
+                if now-entry[0]>=180:
                     self._catalog_cache.pop(existing,None)
             group=[k for k in self._catalog_cache if k[0]==tid and k[2]==str(query or '')]
             if key not in self._catalog_cache and len(group)>=3:
