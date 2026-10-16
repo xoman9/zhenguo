@@ -1687,7 +1687,7 @@ class Spider(BaseSpider):
                              'vod_pic':_zg_poster_proxy_url(self,_pic(metadata) or _pic(detail) or _pic(drama)),
                              'vod_content':_string(metadata,'description','intro') or _string(drama,'description','intro'),
                              'vod_remarks':'共%d集'%len(chapters),
-                             'vod_play_from':'$$$'.join('線路%d'%(x+1) for x in range(route_count)),
+                             'vod_play_from':'$$$'.join(_zg_route_labels(detail,metadata,drama,route_count)),
                              'vod_play_url':'$$$'.join(plays)}]}
         except Exception as e:
             return {'list':[{'vod_id':vid,'vod_name':_string(drama,'title','name') or '原生詳情失敗',
@@ -1790,3 +1790,40 @@ Spider._native_catalog = _zg_fast_native_catalog
 # ZG_HGAI_COVER_R25
 
 # ZG_FIX26
+
+def _zg_route_labels(detail, metadata, drama, route_count):
+    """Show source-provided names only when they align with playback route indices."""
+    def clean(v):
+        if isinstance(v, dict):
+            for k in ('routeName', 'lineName', 'sourceName', 'name', 'title', 'label'):
+                if isinstance(v.get(k), str) and v[k].strip():
+                    return v[k].strip()
+            return ''
+        return v.strip() if isinstance(v, str) else ''
+    channel = str(globals().get('SOURCE', '頻道') or '頻道').strip()
+    raw = None
+    for obj in (detail, metadata, drama):
+        if not isinstance(obj, dict):
+            continue
+        for key in ('playRoutes', 'playLines', 'routeList', 'lineList',
+                    'routes', 'lines', 'playSources', 'play_sources'):
+            val = obj.get(key)
+            if isinstance(val, list) and len(val) == route_count:
+                names = [clean(entry) for entry in val]
+                if any(names):
+                    raw = names
+                    break
+        if raw is not None:
+            break
+    results = []
+    seen = set()
+    for i in range(route_count):
+        name = raw[i] if raw and raw[i] else '%s · 線路%d' % (channel, i + 1)
+        name = name.replace('$$$', ' ').replace('#', '＃').replace('$', '＄').strip()
+        if not name:
+            name = '%s · 線路%d' % (channel, i + 1)
+        if name in seen:
+            name += ' (%d)' % (i + 1)
+        seen.add(name)
+        results.append(name)
+    return results
