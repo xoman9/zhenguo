@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""zhenguo 0.2.248 TVBox adapter: original APK Go API; SO lives on GitLab.
+"""zhenguo 0.2.248 R13 R5-categories safe-cover adapter: original APK Go API; SO lives on GitLab.
 Only uses the native core's catalog/detail/resolve.  No DRM bypass, no
 synthetic episodes, no cross-source fallbacks, no unsafe TLS exceptions.
 """
@@ -14,6 +14,14 @@ import base64
 import zlib
 import hashlib
 import threading
+import builtins
+
+# All site adapters share one Go core within the player process.
+# A lock per Python module cannot prevent cross-source native calls.
+_NATIVE_GATE_NAME = '_zhenguo_0248_native_gate'
+if not hasattr(builtins, _NATIVE_GATE_NAME):
+    setattr(builtins, _NATIVE_GATE_NAME, threading.RLock())
+_NATIVE_GATE = getattr(builtins, _NATIVE_GATE_NAME)
 import platform
 from urllib.request import Request, urlopen
 from urllib.parse import urlparse
@@ -34,27 +42,33 @@ _NATIVE = None
 _SEQ = int(time.time() * 1000000)
 
 
-def _is_android_runtime():
-    # Termux / embedded Android Python often reports sys.platform == "linux".
-    # Android Bionic presence matters more than the Python platform string.
-    return bool(sys.platform.startswith('android')
-                or os.environ.get('ANDROID_ROOT')
-                or os.path.isfile('/system/bin/getprop')
-                or os.path.isfile('/system/bin/linker64')
-                or os.path.isfile('/system/bin/linker'))
+def _native_platform_info():
+    """Android host check. Let the system linker verify the native ELF ABI.
 
-
-def _python_bits():
-    # The ARMv8 CPU can execute 32-bit Python.  AArch64 ELF requires a
-    # 64-bit PROCESS, not merely a 64-bit-capable CPU.
-    return ctypes.sizeof(ctypes.c_void_p) * 8
+    Some ARM64 Android Python runtimes report platform.machine()='armv8'
+    or 'armv8l' even while ctypes pointers are 64-bit. Exact machine-name
+    comparisons incorrectly reject those supported hosts before loading SO.
+    """
+    machine = str(platform.machine() or '').lower()
+    bits = ctypes.sizeof(ctypes.c_void_p) * 8
+    android = bool(
+        os.environ.get('ANDROID_ROOT') or os.environ.get('ANDROID_DATA') or
+        os.path.isfile('/system/bin/getprop') or
+        os.path.exists('/apex/com.android.runtime') or
+        callable(getattr(sys, 'getandroidapilevel', None))
+    )
+    if not android:
+        return False, '非 Android 環境 (machine=%s, process=%d-bit)' % (machine, bits)
+    if bits != 64:
+        return False, 'Android Python 為 %d-bit，無法載入 ARM64 SO (machine=%s)' % (bits, machine)
+    if machine in ('x86_64', 'amd64', 'i386', 'i486', 'i586', 'i686', 'x86'):
+        return False, 'Android 模擬器為 %s，無法載入 ARM64 SO' % machine
+    return True, 'Android 64-bit (machine=%s)；由系統動態載入器確認 ELF ABI' % machine
 
 
 def _is_android_arm64():
-    mach=platform.machine().lower().replace('_','-')
-    is_arm=(mach in ('aarch64','arm64','arm64-v8a','armv8','armv8l','armv8-a')
-            or mach.startswith('armv8'))
-    return bool(_is_android_runtime() and _python_bits()==64 and is_arm)
+    return _native_platform_info()[0]
+
 
 def _cache_dir():
     here=os.path.abspath(os.path.dirname(__file__))
@@ -82,8 +96,9 @@ def _matches(path,name):
 
 
 def _download(name):
-    if not _is_android_arm64():
-        raise RuntimeError('載入 .so 需 Android ARM64 64 位元 Python；目前 %s / %s / %d 位元'%(sys.platform,platform.machine(),_python_bits()))
+    ok, reason = _native_platform_info()
+    if not ok:
+        raise RuntimeError('原生 SO 無法載入：' + reason)
     root=_cache_dir()
     os.makedirs(root,exist_ok=True)
     dst=os.path.join(root,name)
@@ -135,11 +150,13 @@ def _load_native():
 def _native_raw(req):
     lib,_=_load_native()
     raw=json.dumps(req,ensure_ascii=False,separators=(',',':')).encode('utf8')
-    with _SYNC:
-        p=lib.DuanjuRequest(raw)
-        if not p:raise RuntimeError('DuanjuRequest NULL')
-        try:txt=ctypes.string_at(p).decode('utf8','replace')
-        finally:lib.DuanjuFree(p)
+    # Do not enter the Go core concurrently from other station modules.
+    with _NATIVE_GATE:
+        with _SYNC:
+            p=lib.DuanjuRequest(raw)
+            if not p:raise RuntimeError('DuanjuRequest NULL')
+            try:txt=ctypes.string_at(p).decode('utf8','replace')
+            finally:lib.DuanjuFree(p)
     obj=json.loads(txt)
     if isinstance(obj,dict) and 'ok' in obj:
         if not obj['ok']:raise RuntimeError(str(obj.get('error') or '原生接口失敗'))
@@ -147,41 +164,7 @@ def _native_raw(req):
     return obj
 
 
-
-# Native bridge is optional. Do not confuse Android users with Windows ADB
-# commands, and do not equate an ARMv8 CPU with a 64-bit Python process.
-def _bridge_native(req):
-    from urllib.error import URLError, HTTPError
-    port=int(os.environ.get('ZHENGUO_BRIDGE_PORT','39128'))
-    if not 1 <= port <= 65535:raise RuntimeError('非法橋接連接埠')
-    url='http://127.0.0.1:%d/api'%port
-    payload=json.dumps({'request':req},ensure_ascii=False,separators=(',',':')).encode('utf8')
-    try:
-        request=Request(url,data=payload,headers={'Content-Type':'application/json; charset=utf-8',
-                                                    'User-Agent':'zhenguo/0.2.248-R4'},method='POST')
-        with urlopen(request,timeout=180) as response:
-            raw=response.read(8*1024*1024+1)
-        if len(raw)>8*1024*1024:raise RuntimeError('Android 橋接回應過大')
-        result=json.loads(raw.decode('utf8'))
-    except (OSError,URLError,HTTPError,ValueError) as e:
-        env='Android' if _is_android_runtime() else sys.platform
-        msg='目前 Python 環境：%s / %s / %d 位元；Android ARM64 .so 需要 Android 64 位元 Python。'%(env,platform.machine(),_python_bits())
-        if _is_android_runtime():
-            if _python_bits()==32:
-                msg+='目前是 32 位元 Python，無法直接載入 64 位元 .so；請改用 64 位元的播放器/PythonLoader。'
-            else:
-                msg+='執行架構未被確認為 ARM64，不能直接載入此 .so。'
-            msg+='若已另外在同一台 Android 的 64 位元 Termux 啟動 tools/zhenguo_android_bridge.py，可用 127.0.0.1:%d；同機 Android 不需 Windows adb forward。'%port
-        else:
-            msg+='需要在 ARM64 Android 啟動 tools/zhenguo_android_bridge.py；若 Python 位於 Windows 電腦，才需要 Windows adb forward tcp:%d tcp:%d。'%(port,port)
-        raise RuntimeError(msg+'本機橋接 127.0.0.1:%d 連線失敗：%s'%(port,e))
-    if not isinstance(result,dict) or result.get('ok') is not True:
-        raise RuntimeError('Android 橋接原生接口：'+str(result.get('error') if isinstance(result,dict) else '回應格式錯誤')[:450])
-    return result.get('data')
-
 def _native(req):
-    if not _is_android_arm64():
-        return _bridge_native(req)
     if req.get('action')!='initialize':
         _initialize()
     return _native_raw(req)
@@ -218,13 +201,347 @@ def _string(obj,*keys):
     return ''
 
 
-def _pic(d):
-    for k in ('cover','coverUrl','cover_url','poster','posterUrl','image','pic','thumbnail'):
-        v=d.get(k) if isinstance(d,dict) else None
-        if isinstance(v,dict):v=v.get('url') or v.get('src') or v.get('image')
-        if isinstance(v,str) and v.startswith(('https://','http://')):return v
+
+# R3: native poster normalization; never invent a provider URL or token.
+from html import unescape as _pic_unescape
+from urllib.parse import unquote as _pic_unquote, urlparse as _pic_urlparse, parse_qs as _pic_parse_qs
+_POSTER_CACHE={}
+_POSTER_LOCK=threading.RLock()
+_POSTER_METRICS={'native_detail_ok':0,'native_detail_empty':0,'native_detail_fail':0,'direct':0}
+_POSTER_HINT_KEYS=('cover','coverurl','cover_url','coverimg','coverimage','posters','poster','posterurl','poster_url','pic','picurl','pic_url','pictures','image','images','imageurl','image_url','img','imgurl','thumb','thumbnail','thumbnailurl','verticalcover','horizontalcover','verticalposter','horizontalposter','vod_pic','vodpic','photo','artwork','artworks','smallcover','largecover','coverurls','playcover','albumcover')
+_POSTER_NEST_KEYS=('metadata','detail','drama','data','result','info','media','item','content','attributes','images','posters','pictures','cover','poster','thumbnail','image','artwork')
+
+def _pic_clean(u):
+    if not isinstance(u,str):return ''
+    u=_pic_unescape(u.strip()).replace('\\/','/')
+    if u.startswith('%68%74%74%70'):u=_pic_unquote(u)
+    if u.startswith('//'):u='https:'+u
+    if u.startswith('www.'):u='https://'+u
+    if u.startswith(('http://','https://')):
+        try:
+            p=_pic_urlparse(u)
+            if p.hostname and not (p.username or p.password) and len(u)<4096:
+                # Expired provider signatures must be reissued by native detail;
+                # never forge or extend the signature.
+                q=_pic_parse_qs(p.query)
+                for k in ('auth_key','expires','expire','expiration','x-oss-expires'):
+                    raw=(q.get(k) or q.get(k.upper()) or [''])[0].split('-',1)[0]
+                    if raw.isdigit():
+                        t=int(raw)
+                        if t>10**12:t//=1000
+                        if 10**9<t<time.time()+30:return ''
+                return u.replace(' ','%20')
+        except (ValueError,TypeError):pass
     return ''
 
+def _pic_deep(root):
+    # Cover can be embedded JSON, a dictionary, or a nested metadata object.
+    # Never mistake a streaming video URL for a poster URL.
+    queue=[(root,0,True)]
+    seen=set()
+    while queue and len(seen)<180:
+        obj,depth,allow_url=queue.pop(0)
+        if depth>6:continue
+        if isinstance(obj,(dict,list)):
+            if id(obj) in seen:continue
+            seen.add(id(obj))
+        if isinstance(obj,str):
+            if allow_url:
+                url=_pic_clean(obj)
+                if url:return url
+                if obj.lstrip().startswith(('{','[')) and len(obj)<20000:
+                    try:queue.append((json.loads(obj),depth+1,True))
+                    except (ValueError,TypeError):pass
+            continue
+        if isinstance(obj,list):
+            for item in obj[:35]:queue.append((item,depth+1,allow_url))
+        elif isinstance(obj,dict):
+            for k,v in obj.items():
+                key=str(k).lower().replace('-','').replace('_','')
+                if any(key==x.replace('_','') for x in _POSTER_HINT_KEYS):
+                    queue.insert(0,(v,depth+1,True))
+                elif depth==0 and key in ('url','src') and isinstance(v,str):
+                    queue.append((v,depth+1,True))
+                elif key in _POSTER_NEST_KEYS or key in ('metadata','attributes','media','info','dramainfo'):
+                    queue.append((v,depth+1,False))
+                elif allow_url and key in ('url','src','href','original','large','small','medium','hd','sd','default','vertical','horizontal'):
+                    queue.insert(0,(v,depth+1,True))
+    return ''
+
+def _pic(obj):
+    if not isinstance(obj,(dict,list,str)):return ''
+    return _pic_deep(obj)
+
+def _poster_for_drama(drama,allow_detail=False):
+    direct=_pic(drama)
+    if direct:
+        _POSTER_METRICS['direct']+=1
+        return direct
+    if not allow_detail or not isinstance(drama,dict):return ''
+    source=_string(drama,'source') or SOURCE
+    ident=_string(drama,'sourceId','id','dramaId','vod_id')
+    if not ident:return ''
+    cache_key=(source,ident)
+    now=time.time()
+    with _POSTER_LOCK:
+        val=_POSTER_CACHE.get(cache_key)
+        if val and val[0]>now:return val[1]
+    try:
+        detail=_native({'action':'detail','source':source,'drama':drama})
+        url=_pic(detail)
+        with _POSTER_LOCK:_POSTER_CACHE[cache_key]=(now+(3600 if url else 180),url)
+        _POSTER_METRICS['native_detail_ok' if url else 'native_detail_empty']+=1
+        return url
+    except Exception:
+        with _POSTER_LOCK:_POSTER_CACHE[cache_key]=(now+120,'')
+        _POSTER_METRICS['native_detail_fail']+=1
+        return ''
+
+
+
+def _poster_http_probe(u):
+    """Probe 512 bytes using secure HTTP; redact URLs in diagnostics."""
+    import urllib.error as _ue
+    import ipaddress as _ip
+    from urllib.parse import urlparse as _parse
+    p=_parse(u)
+    if p.scheme not in ('https','http') or not p.hostname:
+        return 'URL 不正確'
+    try:
+        if _ip.ip_address(p.hostname).is_private or _ip.ip_address(p.hostname).is_loopback:
+            return '不測試私有網路位址'
+    except ValueError:
+        pass
+    headers={
+        'User-Agent':'Mozilla/5.0 (Linux; Android 12; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36',
+        'Accept':'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8,*/*;q=0.5',
+    }
+    try:
+        req=Request(u,headers=headers)
+        with urlopen(req,timeout=7) as resp:
+            # A redirect to a different protocol or private host must not be
+            # allowed to hide the actual image/network failure.
+            final=_parse(resp.geturl())
+            if final.scheme not in ('http','https'):
+                return '圖片轉址協定不合法'
+            data=resp.read(512)
+            typ=str(resp.headers.get('Content-Type','')).split(';')[0]
+            status=getattr(resp,'status',200)
+            if data.startswith(b'\xff\xd8\xff'):kind='JPEG'
+            elif data.startswith(b'\x89PNG\r\n\x1a\n'):kind='PNG'
+            elif data[:4]==b'RIFF' and data[8:12]==b'WEBP':kind='WebP'
+            elif len(data)>12 and data[4:8]==b'ftyp' and b'avif' in data[8:24]:kind='AVIF'
+            elif len(data)>12 and data[4:8]==b'ftyp' and b'hei' in data[8:24]:kind='HEIC'
+            elif data.lstrip().lower().startswith((b'<!doctype',b'<html')):kind='HTML(非圖片)'
+            else:kind='未知二進位/其他'
+            redirect=(' → '+str(final.hostname)) if final.hostname!=p.hostname else ''
+            cleartext=' (HTTP明文，Android WebView可能封鎖)' if p.scheme=='http' else ''
+            return 'HTTP %s; Content-Type=%s; magic=%s%s%s'%(status,typ,kind,redirect,cleartext)
+    except _ue.HTTPError as e:
+        return 'HTTP %s; Content-Type=%s'%(e.code,e.headers.get('Content-Type',''))
+    except _ue.URLError as e:
+        return '網路/TLS錯誤：'+str(e.reason)[:140]
+    except Exception as e:
+        return '取圖錯誤：'+type(e).__name__+': '+str(e)[:110]
+
+
+def _poster_diagnostic(self):
+    lines=['封面診斷 '+SITE_NAME,'來源 '+SOURCE,'原生 SO 必須通過 SHA-256 驗證']
+    try:
+        data=self._native_catalog(1)
+        items=data.get('items') or []
+        lines.append('片單筆數：'+str(len(items)))
+        probe_count=0
+        for obj in items[:5]:
+            if not isinstance(obj,dict):continue
+            val=obj.get('cover')
+            pic=_pic(obj)
+            from urllib.parse import urlparse
+            lines.append('%s：cover類型=%s，協定=%s，網址域名=%s' %
+                         (_string(obj,'title','name')[:25],type(val).__name__,
+                          (urlparse(pic).scheme if pic else '-'),
+                          (urlparse(pic).hostname if pic else '尚無直接封面')))
+            if pic and probe_count<2:
+                # Perform only two small bounded reads. Avoid blocking the TV
+                # catalog, and preserve provider's original signed image URL.
+                lines.append('  Android原生取圖：'+_poster_http_probe(pic))
+                probe_count+=1
+            if not pic:
+                detail_pic=_poster_for_drama(obj,True)
+                lines.append('  原生詳情補圖：'+(urlparse(detail_pic).hostname if detail_pic else '未取得'))
+        lines.append('補圖計數：'+json.dumps(_POSTER_METRICS,ensure_ascii=False))
+        lines.append('HTTP 200+JPEG/PNG/WebP 仍空白：檢查播放器圖片載入；HEIC/AVIF 應轉格式。403/404/TLS 請先修正來源驗證或網址。')
+    except Exception as e:lines.append('原生圖片診斷失敗：'+str(e)[:220])
+    return '\n'.join(lines)
+
+
+# R7: This provider XOR-obfuscates JPEG bytes with a repeating 13-byte key.
+# Verified by recovering exact JFIF/Exif signatures from two live HEX16 samples;
+# the same key exists as a literal in the APK's ARM64 native Go core.
+_ZG_COVER_XOR_KEY = b'2019ysapp7527'
+_ZG_COVER_MAX_BYTES = 8 * 1024 * 1024
+_ZG_COVER_PROVIDER = 'zzzznnn.lkkwip.cn'
+_ZG_COVER_COUNTS = {'proxied': 0, 'served': 0, 'failed': 0, 'plain': 0, 'xor_all': 0, 'xor_header': 0}
+
+def _zg_xor(buf):
+    k=_ZG_COVER_XOR_KEY
+    return bytes(c^k[i%len(k)] for i,c in enumerate(buf))
+
+def _zg_jpeg_candidate(buf):
+    return len(buf)>20 and buf[:3]==b'\xff\xd8\xff' and buf[-2:]==b'\xff\xd9'
+
+def _zg_deobfuscate_cover(raw):
+    if _zg_jpeg_candidate(raw):
+        return raw,'plain'
+    if len(raw)<20 or len(raw)>_ZG_COVER_MAX_BYTES:
+        raise ValueError('圖片長度不合法')
+    if _zg_xor(raw[:16])[:3]!=b'\xff\xd8\xff':
+        raise ValueError('未識別的來源圖片編碼，不會偽造 JPEG')
+    # The APK literal is a cyclic key; support both full-body XOR and a
+    # header-only obfuscation variant, but accept only JPEG with end marker.
+    full=_zg_xor(raw)
+    if _zg_jpeg_candidate(full):return full,'xor_all'
+    header=(_zg_xor(raw[:16])+raw[16:])
+    if _zg_jpeg_candidate(header):return header,'xor_header'
+    raise ValueError('XOR 還原後 JPEG 結尾不完整；請檢查回傳資料')
+
+def _zg_poster_url_ok(url):
+    import ipaddress
+    from urllib.parse import urlsplit
+    try:
+        p=urlsplit(str(url or ''))
+        if p.scheme!='https' or not p.hostname or p.username or p.password:return False
+        if p.port not in (None,443):return False
+        if p.hostname.lower()!=_ZG_COVER_PROVIDER:return False
+        return len(url)<4096
+    except (ValueError,TypeError):return False
+
+def _zg_decode_poster_ref(payload):
+    import base64,zlib
+    if not isinstance(payload,str) or len(payload)>6200 or not payload:return ''
+    try:
+        packed=base64.urlsafe_b64decode(payload+'='*((-len(payload))%4))
+        inflater=zlib.decompressobj()
+        decoded=inflater.decompress(packed,4097)
+        if len(decoded)>4096 or inflater.unconsumed_tail or not inflater.eof:return ''
+        url=decoded.decode('utf8')
+    except (ValueError,UnicodeError,zlib.error,TypeError):return ''
+    return url if _zg_poster_url_ok(url) else ''
+
+def _zg_proxy_url_with_params(self, params):
+    """Accommodate both Python Spider getProxyUrl(local=True) and newer
+    getProxyUrl(params) host signatures; NEVER return a URL missing params.
+
+    Some FongMi forks return a prefix like http://127.0.0.1:9978/proxy?do=py
+    or proxy://do=py. Other forks accept a dict and build the full URL.
+    """
+    from urllib.parse import urlencode, urlsplit, parse_qs
+    errors=[]
+    candidates=[]
+    try:
+        base=self.getProxyUrl()
+        candidates.append(('base-noargs',base))
+    except Exception as exc:
+        errors.append('base-noargs:'+type(exc).__name__+':'+str(exc)[:80])
+    try:
+        full=self.getProxyUrl(params)
+        candidates.append(('dict',full))
+    except Exception as exc:
+        errors.append('dict:'+type(exc).__name__+':'+str(exc)[:80])
+    for mode,val in candidates:
+        if not isinstance(val,str) or not val.strip():
+            continue
+        val=val.strip()
+        if not (val.startswith('http://127.0.0.1:') or val.startswith('http://localhost:') or val.startswith('proxy://') or val.startswith('https://127.0.0.1:')):
+            errors.append(mode+':unsupported-base-url')
+            continue
+        if mode=='dict':
+            # Some implementations accept the dict but treat it as boolean
+            # local=True, silently ignoring the supplied parameters.
+            try:
+                parsed=urlsplit(val)
+                seen=parse_qs(parsed.query)
+                if parsed.scheme=='proxy' and not parsed.query:
+                    seen=parse_qs(val[len('proxy://'):])
+                if all(str(seen.get(k,[''])[0])==str(v) for k,v in params.items()):
+                    return val,mode
+            except Exception:
+                pass
+        # Append arguments to the base URL in either its standard HTTP
+        # or legacy proxy://do=py form.  Do not duplicate the payload.
+        sep='&' if ('?' in val or val.startswith('proxy://') and '=' in val) else '?'
+        url=val+sep+urlencode(params)
+        if all((k+'=') in url for k in ('type','u')):
+            return url,mode+'+append'
+    raise RuntimeError('getProxyUrl 無可用的參數網址: '+' | '.join(errors)[:260])
+
+def _zg_poster_proxy_url(self,url):
+    if not url or not _zg_poster_url_ok(url):
+        return url
+    import base64,zlib
+    encoded=base64.urlsafe_b64encode(zlib.compress(url.encode('utf8'),9)).decode('ascii').rstrip('=')
+    params={'type':'zg-cover-r12','u':encoded}
+    try:
+        proxy,mode=_zg_proxy_url_with_params(self,params)
+        _ZG_COVER_COUNTS['proxied']+=1
+        _ZG_COVER_COUNTS['proxy_mode']=mode
+        return proxy
+    except Exception as exc:
+        _ZG_COVER_COUNTS['proxy_error']=type(exc).__name__+': '+str(exc)[:160]
+        # Expose the actual failure in the '封面診斷' page.  Never pretend
+        # a raw XOR JPEG is a normal cover, and never invent a local port.
+        return url
+
+
+# R12: Every proxy response must use a NanoHTTPD-recognized status; never
+# forward upstream 429/502/etc.  A true transparent PNG indicates failure.
+_ZG_SAFE_PNG = bytes.fromhex('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63606060600000000500017aa857500000000049454e44ae426082')
+_ZG_COVER_COUNTS.setdefault('last_error', '')
+
+def _zg_poster_response(raw, method):
+    if raw.startswith(b'\xff\xd8\xff') and len(raw) > 20:
+        return [200,'image/jpeg',raw,{'Cache-Control':'private, max-age=1800'}]
+    if raw.startswith(b'\x89PNG\r\n\x1a\n'):
+        return [200,'image/png',raw,{'Cache-Control':'private, max-age=1800'}]
+    if raw.startswith((b'GIF87a',b'GIF89a')):
+        return [200,'image/gif',raw,{'Cache-Control':'private, max-age=1800'}]
+    if len(raw)>=12 and raw[:4]==b'RIFF' and raw[8:12]==b'WEBP':
+        return [200,'image/webp',raw,{'Cache-Control':'private, max-age=1800'}]
+    raise ValueError('無法辨識可顯示圖片格式')
+
+def _zg_fail_image(reason):
+    _ZG_COVER_COUNTS['failed'] += 1
+    _ZG_COVER_COUNTS['last_error'] = str(reason)[:120]
+    # NanoHTTPD 3.7.5 may crash on non-enumerated Status (e.g. 502, 429).
+    # Send actual valid PNG bytes with 200, not an arbitrary status or HTML.
+    return [200,'image/png',_ZG_SAFE_PNG,{'Cache-Control':'private, max-age=20'}]
+
+def _zg_cover_proxy(params):
+    import urllib.error as ue
+    try:
+        url=_zg_decode_poster_ref(str((params or {}).get('u') or ''))
+        if not url:raise ValueError('代理參數無效')
+        headers={'User-Agent':'Mozilla/5.0 (Linux; Android 12; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36',
+                 'Accept':'image/jpeg,image/png,image/webp,image/*;q=0.8,*/*;q=0.5',
+                 'Accept-Encoding':'identity'}
+        with urlopen(Request(url,headers=headers),timeout=9) as resp:
+            final=str(resp.geturl())
+            if not _zg_poster_url_ok(final):raise ValueError('圖片轉址不符合安全限制')
+            if getattr(resp,'status',200)!=200:raise ValueError('圖片 HTTP '+str(resp.status))
+            clen=resp.headers.get('Content-Length','')
+            if clen.isdigit() and int(clen)>_ZG_COVER_MAX_BYTES:raise ValueError('圖片大於8MiB')
+            raw=resp.read(_ZG_COVER_MAX_BYTES+1)
+        if len(raw)>_ZG_COVER_MAX_BYTES:raise ValueError('圖片大於8MiB')
+        if raw.startswith((b'\xff\xd8\xff',b'\x89PNG\r\n\x1a\n',b'GIF87a',b'GIF89a')) or (len(raw)>=12 and raw[:4]==b'RIFF' and raw[8:12]==b'WEBP'):
+            decoded=raw;method='plain'
+        else:
+            decoded,method=_zg_deobfuscate_cover(raw)
+        response=_zg_poster_response(decoded,method)
+        _ZG_COVER_COUNTS[method]=_ZG_COVER_COUNTS.get(method,0)+1
+        _ZG_COVER_COUNTS['served'] += 1
+        return response
+    except Exception as exc:
+        return _zg_fail_image(type(exc).__name__+': '+str(exc))
 
 def _chapters(o):
     queue=[o];seen=set()
@@ -253,6 +570,10 @@ class Spider(BaseSpider):
         self.source=SOURCE
         self._page_fingerprint={}
         self._diag_log=[]
+        self._category_error=""
+        self._category_worker=None
+        self._category_lock=threading.RLock()
+        self._category_last_attempt=0
     def getName(self):return 'zhenguo.0.2.248.'+SITE_NAME
     def init(self,extend=''):
         # Every channel is bound to the source extracted from the APK.
@@ -263,116 +584,149 @@ class Spider(BaseSpider):
     def isVideoFormat(self,url):
         return bool(re.search(r'\.(m3u8|mp4|mpd)(?:\?|$)',str(url or ''),re.I))
     def manualVideoCheck(self):return False
+    def _verified_fallback_categories(self):
+        # Only entries previously obtained for THIS provider from the original APK's
+        # live catalog; never guess other providers' names or numeric IDs.
+        if SOURCE=='hongguo':
+            return [
+                {'id':'short_play','name':'真人劇'},
+                {'id':'comic_series','name':'漫劇'},
+                {'id':'ai_series','name':'AI劇'},
+            ]
+        return []
+
+    def _categories_path(self):
+        return os.path.join(_cache_dir(),'categories_'+SOURCE+'.json')
+
     def _saved_categories(self):
-        """Read categories fetched from the real native provider, never guessed."""
-        path=os.path.join(_cache_dir(),'categories_'+SOURCE+'.json')
         try:
-            with open(path,'r',encoding='utf8') as f:out=json.load(f)
-            if not isinstance(out,list):return []
-            return [x for x in out if isinstance(x,dict) and x.get('id') and x.get('name')][:200]
+            with open(self._categories_path(),'r',encoding='utf-8') as f:
+                data=json.load(f)
+            if not isinstance(data,list):return []
+            rows=[];seen=set()
+            for x in data:
+                if not isinstance(x,dict):continue
+                ident=_string(x,'id');name=_string(x,'name')
+                if not ident or not name or ident in seen:continue
+                if len(ident)>120 or len(name)>90:continue
+                seen.add(ident);rows.append({'id':ident,'name':name})
+            return rows
         except (OSError,ValueError,TypeError):return []
-    def _category_groups(self,obj,from_catalog=False):
-        """Recognize common native categories response envelopes, not movie rows."""
-        keys=('categories','categoryList','category_list','categorys',
-              'types','typeList','type_list','classes','class','genres',
-              'genreList','tags','tagList','filters','subCategories',
-              'subcategories','channels','channelsList')
-        wrapper=('data','result','payload','response','body')
-        queue=[(obj,0,False)];seen=set();groups=[]
-        while queue and len(seen)<90:
-            cur,depth,inside=queue.pop(0)
-            if depth>5 or id(cur) in seen:continue
-            seen.add(id(cur))
-            if isinstance(cur,list):
-                if not from_catalog or inside:groups.append(cur)
-                for item in cur[:20]:
-                    if isinstance(item,dict) and any(k in item for k in keys):
-                        queue.append((item,depth+1,inside))
-            elif isinstance(cur,dict):
-                for k in keys:
-                    v=cur.get(k)
-                    if isinstance(v,list):groups.append(v)
-                    elif isinstance(v,dict):queue.append((v,depth+1,True))
-                # 'list'/'items' are accepted only for responses to the category action.
-                if not from_catalog or inside:
-                    for k in ('list','items','rows','records'):
-                        v=cur.get(k)
-                        if isinstance(v,list):groups.append(v)
-                for k in wrapper:
-                    v=cur.get(k)
-                    if isinstance(v,(dict,list)):queue.append((v,depth+1,inside))
-        return groups
-    def _store_categories(self,obj,from_catalog=False):
-        groups=self._category_groups(obj,from_catalog=from_catalog)
-        categories=[];seen=set()
-        for group in groups:
-            for item in group[:250]:
-                if not isinstance(item,dict):continue
-                # Do not misinterpret a list of dramas as a category list.
-                if any(k in item for k in ('chapters','episodes','episodeCount',
-                      'playUrl','videoUrl','dramaId','vod_id','sourceId')):continue
-                ident=_string(item,'categoryId','category_id','type_id','typeId',
-                              'id','slug','value','code','cid','tid','genreId','tagId')
-                name=_string(item,'categoryName','category_name','type_name',
-                             'typeName','name','title','label','text','displayName')
-                if not ident or not name or len(ident)>100 or len(name)>80:continue
-                if ident in (SOURCE,'all','ALL','-1') or ident in seen:continue
-                if not re.search(r'[^\s\d]',name):continue
-                seen.add(ident);categories.append({'id':ident,'name':name})
-                if len(categories)>=200:break
-            if len(categories)>=200:break
-        if not categories:return 0
-        dest=os.path.join(_cache_dir(),'categories_'+SOURCE+'.json')
+
+    def _visible_categories(self):
+        # Use native response/cache first. The known red-fruit map can still show
+        # categories immediately after clearing TVBox cache or changing stations.
+        rows=self._saved_categories()
+        return rows if rows else self._verified_fallback_categories()
+
+    def _store_categories(self,obj):
+        """Recover native source-scoped category objects, including nested data/list.
+
+        This function must only consume native action='categories' responses or
+        explicitly category-named catalog fields, never arbitrary movie items.
+        """
+        names=('categoryName','category_name','type_name','typeName','class_name',
+               'className','filterName','filter_name','name','label','title')
+        ids=('categoryId','category_id','type_id','typeId','class_id','classId',
+             'filterId','filter_id','id','value','slug','code')
+        branches=('categories','categoryList','category_list','classes','class',
+                  'types','typeList','type_list','genres','genreList','genresList',
+                  'filters','groups','sections','tabs','tags')
+        # Only a category action or explicit category node can pass these wrappers.
+        wraps=('data','result','payload','response','items','list','records','children','options')
+        rows=[]; seen_ids=set(); seen_obj=set(); steps=[0]
+        def accept(ident,name):
+            ident=str(ident).strip() if ident is not None else ''
+            name=str(name).strip() if name is not None else ''
+            if not ident or not name or ident==SOURCE or ident in seen_ids:return
+            if len(ident)>120 or len(name)>90:return
+            if name.lower() in ('全部','全部片庫','全部影片','all') and ident.lower() in ('all','0',SOURCE):return
+            seen_ids.add(ident);rows.append({'id':ident,'name':name})
+        def walk(o,context,depth):
+            if depth>9 or steps[0]>=650 or len(rows)>=150:return
+            if not isinstance(o,(list,dict)):return
+            if id(o) in seen_obj:return
+            seen_obj.add(id(o));steps[0]+=1
+            if isinstance(o,list):
+                if context:
+                    for x in o[:175]:walk(x,True,depth+1)
+                return
+            provider=_string(o,'source','provider','sourceKey','providerId')
+            if provider and provider!=SOURCE:return
+            if context:
+                ident=_string(o,*ids); name=_string(o,*names)
+                if ident and name:accept(ident,name)
+                # Some providers use {"short_play":"真人劇",...}; not movie fields.
+                elif o and len(o)<=100 and all(isinstance(v,str) for v in o.values()):
+                    reserved=set(names+ids+('source','provider','status','message','code','error'))
+                    if not any(k in reserved for k in o):
+                        for k,v in o.items():accept(k,v)
+            # Native category endpoints may return nested catalog category groups.
+            for k in branches:
+                v=o.get(k)
+                if isinstance(v,(dict,list)):walk(v,True,depth+1)
+            own=o.get(SOURCE)
+            if isinstance(own,(dict,list)):walk(own,True,depth+1)
+            for k in wraps:
+                v=o.get(k)
+                if isinstance(v,(dict,list)):walk(v,context,depth+1)
+        walk(obj,True,0)
+        if not rows:return 0
+        dest=self._categories_path()
         os.makedirs(os.path.dirname(dest),exist_ok=True)
         tmp=dest+'.tmp'
+        with open(tmp,'w',encoding='utf8') as f:
+            json.dump(rows,f,ensure_ascii=False,indent=2)
+        os.replace(tmp,dest)
+        self._category_error=''
+        return len(rows)
+
+    def _discover_native_categories(self):
+        # Native core is unchanged from 0.2.248. A visible failure is not proof
+        # that the APK has no category information.
         try:
-            with open(tmp,'w',encoding='utf8') as f:
-                json.dump(categories,f,ensure_ascii=False)
-            os.replace(tmp,dest)
-        finally:
-            try:os.remove(tmp)
-            except OSError:pass
-        return len(categories)
-    def _auto_load_categories(self):
-        """Discover once on entry; cache failed probes briefly to avoid retry storms."""
-        categories=self._saved_categories()
-        marker=os.path.join(_cache_dir(),'categories_'+SOURCE+'_probe.json')
-        now=time.time(); last=0.0
+            resp=_native({'action':'categories','source':SOURCE})
+            n=self._store_categories(resp)
+            if n:return
+            self._category_error='categories: 無有效分類 ID'
+        except Exception as e:
+            self._category_error='categories: '+str(e)[:220]
+        # Some native catalog responses include categories outside 'items'.
         try:
-            with open(marker,'r',encoding='utf8') as f:
-                last=float(json.load(f).get('checked',0))
-        except (OSError,ValueError,TypeError,OverflowError):pass
-        ttl=86400 if categories else 600
-        if now-last<ttl:return categories
-        # Native categories is preferred; catalog metadata is a second option.
-        # Failure must never disable the site's normal all-videos route.
-        try:
-            try:
-                result=_native({'action':'categories','source':SOURCE})
-                if self._store_categories(result):return self._saved_categories()
-            except Exception as e:
-                self._category_error=str(e)[:250]
-            # Some providers embed a category list in their catalog response.
-            try:
-                result=self._native_catalog(1)
-                if self._store_categories(result,from_catalog=True):
-                    return self._saved_categories()
-            except Exception as e:
-                self._category_error=str(e)[:250]
-        finally:
-            # Best-effort probe state; don't fail homeContent if storage is readonly.
-            try:
-                os.makedirs(os.path.dirname(marker),exist_ok=True)
-                tmp=marker+'.tmp'
-                with open(tmp,'w',encoding='utf8') as f:json.dump({'checked':now},f)
-                os.replace(tmp,marker)
-            except (OSError,ValueError):pass
-        return categories
+            resp=self._native_catalog(1)
+            if isinstance(resp,dict):
+                keys=('categories','categoryList','category_list','classes','class',
+                      'types','typeList','genres','filters','groups','tabs')
+                for k in keys:
+                    val=resp.get(k)
+                    if isinstance(val,(list,dict)) and self._store_categories({k:val}):return
+                for wrapper in ('data','result'):
+                    nested=resp.get(wrapper)
+                    if not isinstance(nested,dict):continue
+                    for k in keys:
+                        val=nested.get(k)
+                        if isinstance(val,(list,dict)) and self._store_categories({k:val}):return
+        except Exception as e:
+            self._category_error+='; catalog: '+str(e)[:180]
+
+    def _ensure_native_categories(self):
+        # No background native calls: the Go core may cancel an in-flight resolve
+        # when a concurrent category/catalog request is started.
+        # Only query while the user is entering Home, never after returning.
+        if self._saved_categories():return
+        with self._category_lock:
+            if self._saved_categories():return
+            if time.time()-self._category_last_attempt<30:return
+            self._category_last_attempt=time.time()
+            self._discover_native_categories()
     def homeContent(self,filter=False):
+        self._ensure_native_categories()
+        # Display only native-verified category IDs recovered at runtime.
         classes=[{'type_id':SOURCE,'type_name':'全部片庫'}]
         classes.extend({'type_id':SOURCE+':'+x['id'],'type_name':x['name']}
-                       for x in self._auto_load_categories())
+                       for x in self._visible_categories())
         classes.append({'type_id':SOURCE+':__categories__','type_name':'分類查詢／診斷'})
+        classes.append({'type_id':SOURCE+':__posterdiag__','type_name':'封面診斷'})
         return {'class':classes,'filters':{}}
     def homeVideoContent(self):return {'list':[]}
     def _native_catalog(self,page=1,category='',query=''):
@@ -387,16 +741,16 @@ class Spider(BaseSpider):
         rows=['原版: zhenguojian 0.2.248 + 128 MiB + MergeNo50',
               '來源: '+SOURCE,'頻道: '+SITE_NAME,
               '系統: '+platform.platform(),
+              'Android ABI 診斷: '+_native_platform_info()[1],
               'SO API: DuanjuRequest + DuanjuFree',
               'SO 網址: '+ROOT_URL+'libduanju_core.so',
               'SHA-256: '+SO_MANIFEST['libduanju_core.so'][1]]
+        rows.append('classification cache: '+str(len(self._saved_categories())))
+        rows.append('classification error: '+str(getattr(self,'_category_error','')))
         try:
-            if _is_android_arm64():
-                lib,path=_load_native()
-                rows.append('SO: PASS '+path)
-                _initialize();rows.append('initialize: PASS')
-            else:
-                rows.append('SO: external Android bridge required for this Python process')
+            lib,path=_load_native()
+            rows.append('SO: PASS '+path)
+            _initialize();rows.append('initialize: PASS')
         except Exception as e:
             rows.append('SO/initialize: FAIL '+str(e)[:240]);return '\n'.join(rows)
         try:
@@ -422,8 +776,8 @@ class Spider(BaseSpider):
         try:page=max(1,int(pg or 1))
         except Exception:page=1
         tid=str(tid or '')
-        if tid==SOURCE+':__categories__':
-            text=self._diag()
+        if tid in (SOURCE+':__categories__',SOURCE+':__posterdiag__'):
+            text=(self._diag() if tid.endswith('__categories__') else _poster_diagnostic(self))
             v='ZGDIAG.'+_pack({'report':text})
             return {'list':[{'vod_id':v,'vod_name':'原生分類／接口診斷','vod_pic':'','vod_remarks':'點入查看'}],
                     'page':1,'pagecount':1,'limit':1,'total':1}
@@ -432,16 +786,22 @@ class Spider(BaseSpider):
         cat=tid[len(SOURCE)+1:] if ':' in tid else ''
         try:
             data=self._native_catalog(page,cat)
-            if page==1 and not cat:
-                try:self._store_categories(data,from_catalog=True)
-                except (OSError,ValueError,TypeError):pass
             arr=data.get('items') or []
             if not isinstance(arr,list):raise RuntimeError('items 非 list')
-            if page==1:
+            # Some APK catalogs return 1000+ items on every page. Bound poster
+            # detail lookups and render a genuine local window instead of 2495 images.
+            snapshot_len = len(arr)
+            snapshot_mode = snapshot_len > 300
+            if snapshot_mode:
+                start=(page-1)*24
+                arr=arr[start:start+24]
+            elif page==1:
                 self._page_fingerprint[tid]=tuple(_string(x,'sourceId','id') for x in arr[:8] if isinstance(x,dict))
             elif arr and tuple(_string(x,'sourceId','id') for x in arr[:8] if isinstance(x,dict))==self._page_fingerprint.get(tid):
                 arr=[]
             out=[]
+            poster_started=time.monotonic()
+            detail_checked=0
             for d in arr:
                 if not isinstance(d,dict):continue
                 src=_string(d,'source') or SOURCE
@@ -452,10 +812,15 @@ class Spider(BaseSpider):
                 if isinstance(ep_hint,(list,tuple)):ep_hint=len(ep_hint)
                 elif isinstance(ep_hint,dict):ep_hint=ep_hint.get('count') or ''
                 if not ep_hint:ep_hint=d.get('episodeCount') or d.get('totalEpisodes') or ''
+                pic=_pic(d)
+                if not pic and detail_checked<24 and time.monotonic()-poster_started<12.0:
+                    detail_checked+=1
+                    pic=_poster_for_drama(obj,True)
+                pic=_zg_poster_proxy_url(self,pic)
                 out.append({'vod_id':v,'vod_name':_string(d,'title','name') or '未命名影片',
-                            'vod_pic':_pic(d),
+                            'vod_pic':pic,
                             'vod_remarks':('共%s集'%ep_hint) if ep_hint else ''})
-            has_more=data.get('hasMore',False)
+            has_more=(snapshot_mode and page*24<snapshot_len) or data.get('hasMore',False)
             if isinstance(has_more,str):has_more=has_more.lower()=='true'
             return {'list':out,'page':page,'pagecount':page+int(bool(has_more)),
                     'limit':len(out),'total':len(out)+int(bool(has_more))}
@@ -501,7 +866,7 @@ class Spider(BaseSpider):
                 plays.append('#'.join(episodes))
             return {'list':[{'vod_id':vid,
                              'vod_name':_string(metadata,'title','name') or _string(drama,'title','name') or '短劇',
-                             'vod_pic':_pic(metadata) or _pic(drama),
+                             'vod_pic':_zg_poster_proxy_url(self,_pic(metadata) or _pic(detail) or _pic(drama)),
                              'vod_content':_string(metadata,'description','intro') or _string(drama,'description','intro'),
                              'vod_remarks':'共%d集'%len(chapters),
                              'vod_play_from':'$$$'.join('線路%d'%(x+1) for x in range(route_count)),
@@ -544,7 +909,11 @@ class Spider(BaseSpider):
                 if isinstance(d,dict):
                     d=dict(d);d['source']=_string(d,'source') or SOURCE
                     out.append({'vod_id':'ZG.'+_pack(d),'vod_name':_string(d,'title','name') or '未命名影片',
-                                'vod_pic':_pic(d),'vod_remarks':'搜尋'})
+                                'vod_pic':_zg_poster_proxy_url(self,_poster_for_drama(d,False)),'vod_remarks':'搜尋'})
             return {'list':out,'page':page,'pagecount':page+int(bool(data.get('hasMore'))),'limit':len(out),'total':len(out)}
         except Exception as e:return {'list':[],'page':1,'pagecount':1,'limit':0,'total':0,'msg':str(e)[:200]}
-    def localProxy(self,params):return [404,'text/plain','not implemented']
+    def localProxy(self,params):
+        if params and str(params.get('type','')) in ('zg-cover-r7','zg-cover-r8','zg-cover-r12'):
+            try:return _zg_cover_proxy(params)
+            except Exception as exc:return _zg_fail_image('localProxy '+type(exc).__name__)
+        return [404,'text/plain','not implemented']
