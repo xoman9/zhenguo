@@ -807,7 +807,7 @@ class Spider(BaseSpider):
             return {'parse':1,'url':'','msg':'非 zhenguo 原生集數 ID'}
         try:
             dat=_unpack(p[4:]);r=int(dat.get('r',0))
-            if str(flag or '').startswith('線路'):
+            if 'r' not in dat and str(flag or '').startswith('線路'):
                 try:r=int(str(flag)[2:])-1
                 except Exception:pass
             # Shared Go native core: monotonic nanosecond sequence across TVBox channels.
