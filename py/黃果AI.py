@@ -1631,7 +1631,7 @@ class Spider(BaseSpider):
                 elif isinstance(ep_hint,dict):ep_hint=ep_hint.get('count') or ''
                 if not ep_hint:ep_hint=d.get('episodeCount') or d.get('totalEpisodes') or ''
                 pic=_pic(d)
-                if not pic and detail_checked<24 and time.monotonic()-poster_started<12.0:
+                if not pic and detail_checked<8 and time.monotonic()-poster_started<4.0:
                     detail_checked+=1
                     pic=_poster_for_drama(obj,True)
                 pic=_zg_poster_proxy_url(self,pic)
