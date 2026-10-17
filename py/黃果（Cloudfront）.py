@@ -139,10 +139,18 @@ def _load_native():
         return _NATIVE
 
 
+
+# Shared process-level native gate for rapid station switching.
+import builtins as _qj_gate_builtins
+import threading as _qj_gate_threading
+if not hasattr(_qj_gate_builtins, '_zhenguo_0248_native_gate'):
+    _qj_gate_builtins._zhenguo_0248_native_gate = _qj_gate_threading.RLock()
+_QJ_CROSS_NATIVE_GATE = _qj_gate_builtins._zhenguo_0248_native_gate
+
 def _native_raw(req):
     lib,_=_load_native()
     raw=json.dumps(req,ensure_ascii=False,separators=(',',':')).encode('utf8')
-    with _SYNC:
+    with _QJ_CROSS_NATIVE_GATE, _SYNC:
         p=lib.DuanjuRequest(raw)
         if not p:raise RuntimeError('DuanjuRequest NULL')
         try:txt=ctypes.string_at(p).decode('utf8','replace')

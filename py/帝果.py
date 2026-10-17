@@ -1314,6 +1314,14 @@ def _qj_remote_so(name):
             except OSError: pass
 
 
+
+# Shared process-level native gate for rapid station switching.
+import builtins as _qj_gate_builtins
+import threading as _qj_gate_threading
+if not hasattr(_qj_gate_builtins, '_zhenguo_0248_native_gate'):
+    _qj_gate_builtins._zhenguo_0248_native_gate = _qj_gate_threading.RLock()
+_QJ_CROSS_NATIVE_GATE = _qj_gate_builtins._zhenguo_0248_native_gate
+
 class _NativeCore(object):
     def __init__(self):
         self._lib = None
@@ -1413,7 +1421,7 @@ class _NativeCore(object):
     def _request_raw(self, payload):
         lib = self._load()
         raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        with self._lock:
+        with _QJ_CROSS_NATIVE_GATE, self._lock:
             ptr = lib.DuanjuRequest(raw)
             if not ptr:
                 raise RuntimeError("DuanjuRequest 回傳 NULL")
