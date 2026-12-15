@@ -1,0 +1,37 @@
+name: Publish verified uncompressed interface
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/publish_release_transport.py'
+      - '.github/workflows/release-transport.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: zhenguo-release-transport
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Publish and verify all 52 assets
+        run: |
+          set -euo pipefail
+          python tools/publish_release_transport.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add GITHUB_RELEASE_TRANSPORT_REPORT.json zhenguo.json
+          if test -f zhenguo-raw.json; then git add zhenguo-raw.json; fi
+          if ! git diff --cached --quiet; then
+            git commit -m 'Switch interface to verified uncompressed GitHub release assets'
+            git push origin HEAD:main
+          fi
