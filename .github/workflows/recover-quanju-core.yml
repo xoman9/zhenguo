@@ -1,0 +1,34 @@
+name: Recover pinned legacy core
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/recover_quanju_core.py'
+      - '.github/workflows/recover-quanju-core.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: zhenguo-recover-main
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Recover only SHA-256-matched core
+        run: |
+          set -euo pipefail
+          python tools/recover_quanju_core.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add py native GITHUB_MIGRATION_REPORT.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'Record legacy Quanju core recovery and verified routing'
+            git push origin HEAD:main
+          fi
