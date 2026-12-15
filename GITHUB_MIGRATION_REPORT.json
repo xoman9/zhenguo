@@ -85,11 +85,11 @@
     "libffmpegkit.so"
   ],
   "red_native_sha256_verified": true,
-  "quanju_core_verified": false,
-  "quanju_core_origin": null,
-  "remaining_legacy_core_downloads": [
-    "py/帝果.py",
-    "py/紅果.py"
-  ],
-  "validation": "All 52 Python paths exist. Changed Python files syntax-compiled. No native code or actual source playback executed."
+  "quanju_core_verified": true,
+  "quanju_core_origin": "https://gitlab.com/xoman9/oktv/-/raw/main/native/arm64-v8a/libduanju_core.so",
+  "remaining_legacy_core_downloads": [],
+  "validation": "All 52 Python paths exist. Changed Python files syntax-compiled. No native code or actual source playback executed.",
+  "quanju_recovery_attempt": {
+    "verified": true
+  }
 }

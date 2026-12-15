@@ -1286,7 +1286,7 @@ def _qj_remote_so(name):
         if os.path.isfile(target):
             try: os.remove(target)
             except OSError: pass
-        url=('https://gitlab.com/xoman9/oktv/-/raw/main/'+'native/arm64-v8a/'+name) if name == 'libduanju_core.so' else (_QJ_GITLAB_RAW+'native/arm64-v8a/'+name)
+        url=_QJ_GITLAB_RAW+'native/arm64-v8a/'+('libduanju_core_quanju.so' if name == 'libduanju_core.so' else name)
         tmp=target+'.download'
         try:
             req=Request(url,headers={'User-Agent':'OKTV-Quanju/2.5.18'})
