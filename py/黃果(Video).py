@@ -24,7 +24,7 @@ except ImportError:
 
 SOURCE = 'huangguo-video'
 SITE_NAME = '黃果(Video)'
-ROOT_URL = 'https://gitlab.com/xoman9/zhenguo/-/raw/main/native/arm64-v8a/'
+ROOT_URL = 'https://raw.githubusercontent.com/xoman9/zhenguo/main/native/arm64-v8a/'
 SO_MANIFEST = {
     'libduanju_core.so': (37813728, '2e576735cacd1705b8c33d461e4c24b5b91a2b87c4d74231fecbadaba9cc95a4'),
     'libc++_shared.so': (1304848, '35e56d209d7f28a79bf1e263cbf1e4bafc5038448dea0a954cba0423a28f0f6b'),
@@ -285,7 +285,7 @@ _R17_NAMES={
     'libavdevice.so':'libqjdevice.so','libffmpegkit.so':'libqjmpegkit.so',
 }
 assert all(len(k)==len(v) for k,v in _R17_NAMES.items())
-_R17_SOURCE_ROOT='https://gitlab.com/xoman9/oktv/-/raw/main/native/arm64-v8a/'
+_R17_SOURCE_ROOT='https://raw.githubusercontent.com/xoman9/zhenguo/main/native/arm64-v8a/'
 
 def _r17_hexkey(v):
     if isinstance(v,bytes) and len(v)==16:return v.hex()

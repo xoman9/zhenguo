@@ -37,7 +37,7 @@ GitLab 上傳
 --------
 在 Windows 解壓後執行 upload_gitlab_zhenguo.bat，確認 [VERIFIED]、[SUCCESS]。
 固定站源入口（不加版本參數）：
-https://gitlab.com/xoman9/zhenguo/-/raw/main/zhenguo.json
+https://raw.githubusercontent.com/xoman9/zhenguo/main/zhenguo.json
 不會更新 xoman9/oktv。
 
 測試

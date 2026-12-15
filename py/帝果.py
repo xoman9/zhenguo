@@ -1263,7 +1263,7 @@ def _fallback_play_api(series_id, episode_id):
 
 
 # Online SO transport: verified, lazy, offline-cache-friendly (v2.5.18 GitLab).
-_QJ_GITLAB_RAW = "https://gitlab.com/xoman9/oktv/-/raw/main/"
+_QJ_GITLAB_RAW = "https://raw.githubusercontent.com/xoman9/zhenguo/main/"
 _QJ_REMOTE_LIBS = {'libavcodec.so': {'size': 11749360, 'sha256': '979ee763830e7c9258012070287721cb69e54a4baca742c1ecdcc194bfbd65fe'}, 'libavdevice.so': {'size': 55440, 'sha256': '8b437cdf64f75e7028f4dd58da9a24aed9216f4f23581cf5ee6daa99077c0a6f'}, 'libavfilter.so': {'size': 3158088, 'sha256': '5c4478e725d9c7aa66f9d2d96787eb1050135907a1b6ad7f5dc9c50ed3f3783f'}, 'libavformat.so': {'size': 2186576, 'sha256': 'f4edb19fe8ccab6479564d2937931d27c17abe06f0a759b38d2eada1ad26f954'}, 'libavutil.so': {'size': 554968, 'sha256': 'dab25386eec7b7f79adf14bfaf504b97a7464ef3f6092000c8d20b002aa1c650'}, 'libc++_shared.so': {'size': 1304848, 'sha256': '35e56d209d7f28a79bf1e263cbf1e4bafc5038448dea0a954cba0423a28f0f6b'}, 'libduanju_core.so': {'size': 15560816, 'sha256': 'cdf2d3c3594c62954d74f954b6670023ef9a2bc7946a6fa01fa8288b0c92e30f'}, 'libffmpegkit.so': {'size': 463848, 'sha256': '05215cfb15a88ef25b84c5defa6523f7d8c13fcc54e461401556d0fe199634d5'}, 'libswresample.so': {'size': 72424, 'sha256': '160c0f7ab6eba27b01489085c5eac9354d496f41ef53162858aea2326f7f0558'}, 'libswscale.so': {'size': 536080, 'sha256': 'ebece4556b6434312ad898e15677b09509051459d30f573ebc283f424a60ed43'}}
 _QJ_SO_DOWNLOAD_LOCK = threading.RLock()
 
@@ -1286,7 +1286,7 @@ def _qj_remote_so(name):
         if os.path.isfile(target):
             try: os.remove(target)
             except OSError: pass
-        url=_QJ_GITLAB_RAW+'native/arm64-v8a/'+name
+        url=('https://gitlab.com/xoman9/oktv/-/raw/main/'+'native/arm64-v8a/'+name) if name == 'libduanju_core.so' else (_QJ_GITLAB_RAW+'native/arm64-v8a/'+name)
         tmp=target+'.download'
         try:
             req=Request(url,headers={'User-Agent':'OKTV-Quanju/2.5.18'})
