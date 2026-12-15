@@ -183,16 +183,6 @@
       "ext": "source=dsd"
     },
     {
-      "key": "zhenguo_javdb",
-      "name": "JavDB🔞",
-      "type": 3,
-      "api": "https://github.com/xoman9/zhenguo/releases/download/zhenguo-python-transport-v1/zhenguo_javdb.py",
-      "searchable": 0,
-      "quickSearch": 0,
-      "filterable": 0,
-      "ext": "source=javdb"
-    },
-    {
       "key": "zhenguo_javbus",
       "name": "JavBus🔞",
       "type": 3,
@@ -251,16 +241,6 @@
       "quickSearch": 0,
       "filterable": 0,
       "ext": "source=hsck"
-    },
-    {
-      "key": "zhenguo_hsex",
-      "name": "HSEX🔞",
-      "type": 3,
-      "api": "https://github.com/xoman9/zhenguo/releases/download/zhenguo-python-transport-v1/zhenguo_hsex.py",
-      "searchable": 0,
-      "quickSearch": 0,
-      "filterable": 0,
-      "ext": "source=hsex"
     },
     {
       "key": "zhenguo_javbobo",
@@ -373,16 +353,6 @@
       "ext": "source=zaoguo"
     },
     {
-      "key": "zhenguo_caoguo",
-      "name": "草果🔞",
-      "type": 3,
-      "api": "https://github.com/xoman9/zhenguo/releases/download/zhenguo-python-transport-v1/zhenguo_caoguo.py",
-      "searchable": 0,
-      "quickSearch": 0,
-      "filterable": 0,
-      "ext": "source=caoguo"
-    },
-    {
       "key": "zhenguo_chaoguo",
       "name": "超果🔞",
       "type": 3,
@@ -463,16 +433,6 @@
       "ext": "source=cangguo"
     },
     {
-      "key": "zhenguo_dangguo",
-      "name": "檔果🔞",
-      "type": 3,
-      "api": "https://github.com/xoman9/zhenguo/releases/download/zhenguo-python-transport-v1/zhenguo_dangguo.py",
-      "searchable": 0,
-      "quickSearch": 0,
-      "filterable": 0,
-      "ext": "source=dangguo"
-    },
-    {
       "key": "zhenguo_diguo",
       "name": "帝果🔞",
       "type": 3,
@@ -483,26 +443,6 @@
       "ext": "nativeonly,source=dsd"
     },
     {
-      "key": "zhenguo_huiguo",
-      "name": "會果🔞",
-      "type": 3,
-      "api": "https://github.com/xoman9/zhenguo/releases/download/zhenguo-python-transport-v1/zhenguo_huiguo.py",
-      "searchable": 0,
-      "quickSearch": 0,
-      "filterable": 0,
-      "ext": "source=huiguo"
-    },
-    {
-      "key": "zhenguo_manman",
-      "name": "漫果🔞",
-      "type": 3,
-      "api": "https://github.com/xoman9/zhenguo/releases/download/zhenguo-python-transport-v1/zhenguo_manman.py",
-      "searchable": 0,
-      "quickSearch": 0,
-      "filterable": 0,
-      "ext": "source=manman"
-    },
-    {
       "key": "zhenguo_bangguo",
       "name": "榜果🔞",
       "type": 3,
@@ -511,16 +451,6 @@
       "quickSearch": 0,
       "filterable": 0,
       "ext": "source=bangguo"
-    },
-    {
-      "key": "zhenguo_xueguo",
-      "name": "學果🔞",
-      "type": 3,
-      "api": "https://github.com/xoman9/zhenguo/releases/download/zhenguo-python-transport-v1/zhenguo_xueguo.py",
-      "searchable": 0,
-      "quickSearch": 0,
-      "filterable": 0,
-      "ext": "source=xueguo"
     }
   ]
 }
