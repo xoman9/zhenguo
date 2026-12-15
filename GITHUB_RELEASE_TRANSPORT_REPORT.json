@@ -1,0 +1,1070 @@
+{
+  "release_tag": "zhenguo-python-transport-v1",
+  "sites": 52,
+  "assets": 53,
+  "verified_uncompressed": 53,
+  "failures": [],
+  "checks": {
+    "zhenguo_hongguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "349053",
+        "content_encoding": "identity",
+        "bytes": 349053,
+        "sha256": "e0b2eda7457b2b25bb8bb5fb460c83e48cdd1b60fd6e973885738f0cbd73acd1",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "349053",
+        "content_encoding": "identity",
+        "bytes": 349053,
+        "sha256": "e0b2eda7457b2b25bb8bb5fb460c83e48cdd1b60fd6e973885738f0cbd73acd1",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_yaguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28551",
+        "content_encoding": "identity",
+        "bytes": 28551,
+        "sha256": "2ccab87f7adf40f7c88c39a239c460303816455809c4ae9a4897013deddd124c",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28551",
+        "content_encoding": "identity",
+        "bytes": 28551,
+        "sha256": "2ccab87f7adf40f7c88c39a239c460303816455809c4ae9a4897013deddd124c",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_heguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "42011",
+        "content_encoding": "identity",
+        "bytes": 42011,
+        "sha256": "ebb6c4bc1c8fc19f35697e2a361852f3e9e67754f612c2ff82702b361b710532",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "42011",
+        "content_encoding": "identity",
+        "bytes": 42011,
+        "sha256": "ebb6c4bc1c8fc19f35697e2a361852f3e9e67754f612c2ff82702b361b710532",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_xingguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28390",
+        "content_encoding": "identity",
+        "bytes": 28390,
+        "sha256": "4fe9d8f9e6203abcdeaf11eab659b12e70756eeb1ed2e59c5fc0b31acf47684a",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28390",
+        "content_encoding": "identity",
+        "bytes": 28390,
+        "sha256": "4fe9d8f9e6203abcdeaf11eab659b12e70756eeb1ed2e59c5fc0b31acf47684a",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_maoguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "2f6a88a0c92a67603c9dde10d35a77273b726da5c126b9be410b97366313fcdb",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "2f6a88a0c92a67603c9dde10d35a77273b726da5c126b9be410b97366313fcdb",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_fanguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "ac451b859bd6ff9c7f112f28c56de6a025df481d28592527b7885b92699e013b",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "ac451b859bd6ff9c7f112f28c56de6a025df481d28592527b7885b92699e013b",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_wuguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "29882",
+        "content_encoding": "identity",
+        "bytes": 29882,
+        "sha256": "a0ecd3da882aee8b1614b505de120dd61c78123bb3407861497ba6cca464300c",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "29882",
+        "content_encoding": "identity",
+        "bytes": 29882,
+        "sha256": "a0ecd3da882aee8b1614b505de120dd61c78123bb3407861497ba6cca464300c",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_miguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "29833",
+        "content_encoding": "identity",
+        "bytes": 29833,
+        "sha256": "fcccfe0fe5234c15b085b5cf506c3620d1c4ceacafb5e0bdc998eee928d16f8c",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "29833",
+        "content_encoding": "identity",
+        "bytes": 29833,
+        "sha256": "fcccfe0fe5234c15b085b5cf506c3620d1c4ceacafb5e0bdc998eee928d16f8c",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_shuangguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28056",
+        "content_encoding": "identity",
+        "bytes": 28056,
+        "sha256": "2163050257bd5f9764cd3b7a7f7fe4e647def518c9d082c6a807c9da5b864679",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28056",
+        "content_encoding": "identity",
+        "bytes": 28056,
+        "sha256": "2163050257bd5f9764cd3b7a7f7fe4e647def518c9d082c6a807c9da5b864679",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_jinpai.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "4d6bf6e270b7ee9003661b92dcc07b50f439009c559dc9d060f9d82846f5383f",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "4d6bf6e270b7ee9003661b92dcc07b50f439009c559dc9d060f9d82846f5383f",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_guazi.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "29882",
+        "content_encoding": "identity",
+        "bytes": 29882,
+        "sha256": "751330e69e470aad3aaed8664ecff2ad7557fe902a5c280594fcffc65d80b7b7",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "29882",
+        "content_encoding": "identity",
+        "bytes": 29882,
+        "sha256": "751330e69e470aad3aaed8664ecff2ad7557fe902a5c280594fcffc65d80b7b7",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_huangju.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28054",
+        "content_encoding": "identity",
+        "bytes": 28054,
+        "sha256": "89707ca0081047b586f2cc88e2a898b950ccd1106e87f9891464e583e847597c",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28054",
+        "content_encoding": "identity",
+        "bytes": 28054,
+        "sha256": "89707ca0081047b586f2cc88e2a898b950ccd1106e87f9891464e583e847597c",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_xifan.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28052",
+        "content_encoding": "identity",
+        "bytes": 28052,
+        "sha256": "33b536c9bd8fe6aec5b64612783bba454f9fb2882bb34d367ca057078b3ed044",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28052",
+        "content_encoding": "identity",
+        "bytes": 28052,
+        "sha256": "33b536c9bd8fe6aec5b64612783bba454f9fb2882bb34d367ca057078b3ed044",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_rebo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "29881",
+        "content_encoding": "identity",
+        "bytes": 29881,
+        "sha256": "bdbdd1c8719bac03c5a9bc0b1ba8e2a29a2fddc52c779c299a7286b17a742ec8",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "29881",
+        "content_encoding": "identity",
+        "bytes": 29881,
+        "sha256": "bdbdd1c8719bac03c5a9bc0b1ba8e2a29a2fddc52c779c299a7286b17a742ec8",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_jieguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "d3ed390858445f6580076435e7004ce9992637326b6bf1d0da60f1222921e6a6",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "d3ed390858445f6580076435e7004ce9992637326b6bf1d0da60f1222921e6a6",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_cloudfront.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "63131",
+        "content_encoding": "identity",
+        "bytes": 63131,
+        "sha256": "6eee45fbd3959d619947b4d8673fd90608803d2e9ddbe786f71993923633f15e",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "63131",
+        "content_encoding": "identity",
+        "bytes": 63131,
+        "sha256": "6eee45fbd3959d619947b4d8673fd90608803d2e9ddbe786f71993923633f15e",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_shuangguoai.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "29890",
+        "content_encoding": "identity",
+        "bytes": 29890,
+        "sha256": "820ed851678e7db012f8979eccbf5e7bf4820ffae29099afc505f4aaa197a85c",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "29890",
+        "content_encoding": "identity",
+        "bytes": 29890,
+        "sha256": "820ed851678e7db012f8979eccbf5e7bf4820ffae29099afc505f4aaa197a85c",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_dsd.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28047",
+        "content_encoding": "identity",
+        "bytes": 28047,
+        "sha256": "7890791be1545e80d49cb2838d0ef3770fe0afdb395fd9c014aceffe2be8a28b",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28047",
+        "content_encoding": "identity",
+        "bytes": 28047,
+        "sha256": "7890791be1545e80d49cb2838d0ef3770fe0afdb395fd9c014aceffe2be8a28b",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_javdb.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "45946",
+        "content_encoding": "identity",
+        "bytes": 45946,
+        "sha256": "2610e5b70698ed4c60cb1c737bfdc221e1f5d8acb0b9537aed2191697ec3993c",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "45946",
+        "content_encoding": "identity",
+        "bytes": 45946,
+        "sha256": "2610e5b70698ed4c60cb1c737bfdc221e1f5d8acb0b9537aed2191697ec3993c",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_javbus.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "45948",
+        "content_encoding": "identity",
+        "bytes": 45948,
+        "sha256": "d8a37aeaded1899606e9fb290221ab6141a96a2bf9a2a56745294d2a11ad6b51",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "45948",
+        "content_encoding": "identity",
+        "bytes": 45948,
+        "sha256": "d8a37aeaded1899606e9fb290221ab6141a96a2bf9a2a56745294d2a11ad6b51",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_jable.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28051",
+        "content_encoding": "identity",
+        "bytes": 28051,
+        "sha256": "378d0465ced1ea9cfbfeb19ccc675a3132317cf3d966b753dfe3be446b3b619d",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28051",
+        "content_encoding": "identity",
+        "bytes": 28051,
+        "sha256": "378d0465ced1ea9cfbfeb19ccc675a3132317cf3d966b753dfe3be446b3b619d",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_bilifun.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28055",
+        "content_encoding": "identity",
+        "bytes": 28055,
+        "sha256": "4ee0ded98004aae4db386417098414f8edec432149dee03bde0b3772323a0aa3",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28055",
+        "content_encoding": "identity",
+        "bytes": 28055,
+        "sha256": "4ee0ded98004aae4db386417098414f8edec432149dee03bde0b3772323a0aa3",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_whostv.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "dd3b74b1459b6718e61911a6a7672c461351753e6d99e8e86fe294546130e8ec",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "dd3b74b1459b6718e61911a6a7672c461351753e6d99e8e86fe294546130e8ec",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_av2.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28047",
+        "content_encoding": "identity",
+        "bytes": 28047,
+        "sha256": "7a323cee20380d2615086f806c5fe9cb070df890174306882ce97563330d8403",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28047",
+        "content_encoding": "identity",
+        "bytes": 28047,
+        "sha256": "7a323cee20380d2615086f806c5fe9cb070df890174306882ce97563330d8403",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_hsck.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28049",
+        "content_encoding": "identity",
+        "bytes": 28049,
+        "sha256": "4a24525e5f23e12dedd48f133d7d04e1f0d59155f4f560bc0d753077ffec6aa0",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28049",
+        "content_encoding": "identity",
+        "bytes": 28049,
+        "sha256": "4a24525e5f23e12dedd48f133d7d04e1f0d59155f4f560bc0d753077ffec6aa0",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_hsex.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28049",
+        "content_encoding": "identity",
+        "bytes": 28049,
+        "sha256": "9f7cf0443dd688093def2976ea0296d9315e97276c2c81116b5001209956a968",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28049",
+        "content_encoding": "identity",
+        "bytes": 28049,
+        "sha256": "9f7cf0443dd688093def2976ea0296d9315e97276c2c81116b5001209956a968",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_javbobo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28055",
+        "content_encoding": "identity",
+        "bytes": 28055,
+        "sha256": "caf46033ee933275d158d6bba5797735d6761e66730902c93cefcda1ba882db6",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28055",
+        "content_encoding": "identity",
+        "bytes": 28055,
+        "sha256": "caf46033ee933275d158d6bba5797735d6761e66730902c93cefcda1ba882db6",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_hanime.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "a9ad68b9ee25dff99ed7308e37efeae2efd45236704b77ffc83e32003d85d74d",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "a9ad68b9ee25dff99ed7308e37efeae2efd45236704b77ffc83e32003d85d74d",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_x134.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "45944",
+        "content_encoding": "identity",
+        "bytes": 45944,
+        "sha256": "b3fe74aee8de9ae16a95c5e8f0609a975e52352c204c4f45e9f3282365c24535",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "45944",
+        "content_encoding": "identity",
+        "bytes": 45944,
+        "sha256": "b3fe74aee8de9ae16a95c5e8f0609a975e52352c204c4f45e9f3282365c24535",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_huangguoai.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "81578",
+        "content_encoding": "identity",
+        "bytes": 81578,
+        "sha256": "12aca40deae39406b1ba00a66b0190fcd3316bcab27ec4ef689cf3d5a3db0974",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "81578",
+        "content_encoding": "identity",
+        "bytes": 81578,
+        "sha256": "12aca40deae39406b1ba00a66b0190fcd3316bcab27ec4ef689cf3d5a3db0974",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_huangguo_video.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "51930",
+        "content_encoding": "identity",
+        "bytes": 51930,
+        "sha256": "5f535e16626bfc8515151600177a67e2ec53a7b60a5a9b28266f7a6029bc23bf",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "51930",
+        "content_encoding": "identity",
+        "bytes": 51930,
+        "sha256": "5f535e16626bfc8515151600177a67e2ec53a7b60a5a9b28266f7a6029bc23bf",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_yanguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "3d64abedec99fee27fcf91094381ba0b7fc642de206b7f83c0e9675490f270a3",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "3d64abedec99fee27fcf91094381ba0b7fc642de206b7f83c0e9675490f270a3",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_taoguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "0d6b08bb586baf81aa304cfc5d82c457e5fea3fb17ab85630f66198725f22296",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "0d6b08bb586baf81aa304cfc5d82c457e5fea3fb17ab85630f66198725f22296",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_youguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "70ba6e93738ae032b1cccc3afe8449ed9cb9f0aae509dd75c02c60136738c418",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "70ba6e93738ae032b1cccc3afe8449ed9cb9f0aae509dd75c02c60136738c418",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_liuguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "e544bf72dbc97e908dd53781754bc16b5a1b7a07b5d3b0348fb584180cdd9f9d",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "e544bf72dbc97e908dd53781754bc16b5a1b7a07b5d3b0348fb584180cdd9f9d",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_meiguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "4cada1b04be8baabb28991a98a44ea49af27f7e61b26132f391cd786f6f6c576",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "4cada1b04be8baabb28991a98a44ea49af27f7e61b26132f391cd786f6f6c576",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_zaoguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "9d5ebd857f438b8ec12f352a527b181169bc90b179293f6de2b7e274f91eb832",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "9d5ebd857f438b8ec12f352a527b181169bc90b179293f6de2b7e274f91eb832",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_caoguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "4a19a1064403531710c622a7337295dfb9ec304fc91513a85a844598cfe2484d",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "4a19a1064403531710c622a7337295dfb9ec304fc91513a85a844598cfe2484d",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_chaoguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28054",
+        "content_encoding": "identity",
+        "bytes": 28054,
+        "sha256": "6d20a6c33b4eb3408e0731965e8d4042dcf2e681630cab873df7741cb024554f",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28054",
+        "content_encoding": "identity",
+        "bytes": 28054,
+        "sha256": "6d20a6c33b4eb3408e0731965e8d4042dcf2e681630cab873df7741cb024554f",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_xiongguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28055",
+        "content_encoding": "identity",
+        "bytes": 28055,
+        "sha256": "f7377ec77098267a2b143e8c2feb4b9d6420f681d6ab2b4e2b8281497b09eec8",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28055",
+        "content_encoding": "identity",
+        "bytes": 28055,
+        "sha256": "f7377ec77098267a2b143e8c2feb4b9d6420f681d6ab2b4e2b8281497b09eec8",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_chengguodj.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "45964",
+        "content_encoding": "identity",
+        "bytes": 45964,
+        "sha256": "3dbc033e0a2fa8ddfa8a866f665338b7b3dcf5dd3aca39f55d5189b75656dce9",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "45964",
+        "content_encoding": "identity",
+        "bytes": 45964,
+        "sha256": "3dbc033e0a2fa8ddfa8a866f665338b7b3dcf5dd3aca39f55d5189b75656dce9",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_tangguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "45949",
+        "content_encoding": "identity",
+        "bytes": 45949,
+        "sha256": "aaf6de0d26811ef97fc2916f43593ff67e4f19a499f04440c4fc4fcad775f62c",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "45949",
+        "content_encoding": "identity",
+        "bytes": 45949,
+        "sha256": "aaf6de0d26811ef97fc2916f43593ff67e4f19a499f04440c4fc4fcad775f62c",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_fengguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28054",
+        "content_encoding": "identity",
+        "bytes": 28054,
+        "sha256": "1d0ea63c52f74073904e5e19b5027ebe8598b8d6278e4ed94c9add6d29d2e380",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28054",
+        "content_encoding": "identity",
+        "bytes": 28054,
+        "sha256": "1d0ea63c52f74073904e5e19b5027ebe8598b8d6278e4ed94c9add6d29d2e380",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_jiaoguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28054",
+        "content_encoding": "identity",
+        "bytes": 28054,
+        "sha256": "6b5ef9d3ff7080f1cc058003a4b1c8e32c71bb225d889ac610f4ae119c98f2db",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28054",
+        "content_encoding": "identity",
+        "bytes": 28054,
+        "sha256": "6b5ef9d3ff7080f1cc058003a4b1c8e32c71bb225d889ac610f4ae119c98f2db",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_zhenguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28054",
+        "content_encoding": "identity",
+        "bytes": 28054,
+        "sha256": "4a5d92c5cbb2103aac9ae7a7c7801fa71c3bfdfbafb456a38f4c877946936cc1",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28054",
+        "content_encoding": "identity",
+        "bytes": 28054,
+        "sha256": "4a5d92c5cbb2103aac9ae7a7c7801fa71c3bfdfbafb456a38f4c877946936cc1",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_cangguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28054",
+        "content_encoding": "identity",
+        "bytes": 28054,
+        "sha256": "dfb5325e3781b429bfd45bf9b9af345b45573355b3d7b84c393f479473335596",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28054",
+        "content_encoding": "identity",
+        "bytes": 28054,
+        "sha256": "dfb5325e3781b429bfd45bf9b9af345b45573355b3d7b84c393f479473335596",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_dangguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "44456",
+        "content_encoding": "identity",
+        "bytes": 44456,
+        "sha256": "c761044b5de652cbe84e509b7a0dba816cc002ced609f00bd629d5ec6393e1f2",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "44456",
+        "content_encoding": "identity",
+        "bytes": 44456,
+        "sha256": "c761044b5de652cbe84e509b7a0dba816cc002ced609f00bd629d5ec6393e1f2",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_diguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "353426",
+        "content_encoding": "identity",
+        "bytes": 353426,
+        "sha256": "85252c616a8c76cbc898d75103fd5e08f51202407e60fb7793989f6a4025deab",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "353426",
+        "content_encoding": "identity",
+        "bytes": 353426,
+        "sha256": "85252c616a8c76cbc898d75103fd5e08f51202407e60fb7793989f6a4025deab",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_huiguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "a4dc700319c3b7d9129212c12b72b4927b2a1099b601fff9dee27544b51c34a2",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "a4dc700319c3b7d9129212c12b72b4927b2a1099b601fff9dee27544b51c34a2",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_manman.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "ced965542eb002d40bfb485dd982ecbe427d073f78712eab8c286f7d012b1b13",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "ced965542eb002d40bfb485dd982ecbe427d073f78712eab8c286f7d012b1b13",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_bangguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28054",
+        "content_encoding": "identity",
+        "bytes": 28054,
+        "sha256": "f58070f677620cae29ebdb06fc645269b1548cc97655fd1fb1257d96e92e0db1",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28054",
+        "content_encoding": "identity",
+        "bytes": 28054,
+        "sha256": "f58070f677620cae29ebdb06fc645269b1548cc97655fd1fb1257d96e92e0db1",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo_xueguo.py": {
+      "identity": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "96e2202375c1adbf5ee9557527d07c9da1fdf1410b26397c83be066def6b92b5",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "28053",
+        "content_encoding": "identity",
+        "bytes": 28053,
+        "sha256": "96e2202375c1adbf5ee9557527d07c9da1fdf1410b26397c83be066def6b92b5",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    },
+    "zhenguo.json": {
+      "identity": {
+        "status": 200,
+        "content_length": "15795",
+        "content_encoding": "identity",
+        "bytes": 15795,
+        "sha256": "613e83060684e0fa31a53c013976e4cd6b4e75f519aaed3e2b792cbb2fb111c8",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      },
+      "gzip": {
+        "status": 200,
+        "content_length": "15795",
+        "content_encoding": "identity",
+        "bytes": 15795,
+        "sha256": "613e83060684e0fa31a53c013976e4cd6b4e75f519aaed3e2b792cbb2fb111c8",
+        "final_host": "release-assets.githubusercontent.com",
+        "verified": true
+      }
+    }
+  },
+  "scope": "Public release downloads only; no Android application or provider playback executed."
+}

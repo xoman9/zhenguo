@@ -1,0 +1,528 @@
+{
+    "spider":  "",
+    "lives":  [
+
+              ],
+    "sites":  [
+                  {
+                      "key":  "zhenguo_hongguo",
+                      "name":  "紅果",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E7%B4%85%E6%9E%9C.py",
+                      "searchable":  1,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=hongguo"
+                  },
+                  {
+                      "key":  "zhenguo_yaguo",
+                      "name":  "芽果",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E8%8A%BD%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=yaguo"
+                  },
+                  {
+                      "key":  "zhenguo_heguo",
+                      "name":  "河果",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E6%B2%B3%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=heguo"
+                  },
+                  {
+                      "key":  "zhenguo_xingguo",
+                      "name":  "星果",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E6%98%9F%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=xingguo"
+                  },
+                  {
+                      "key":  "zhenguo_maoguo",
+                      "name":  "貓果",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E8%B2%93%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=maoguo"
+                  },
+                  {
+                      "key":  "zhenguo_fanguo",
+                      "name":  "飯果",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E9%A3%AF%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=fanguo"
+                  },
+                  {
+                      "key":  "zhenguo_wuguo",
+                      "name":  "伍果",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E4%BC%8D%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=wuguo"
+                  },
+                  {
+                      "key":  "zhenguo_miguo",
+                      "name":  "米果",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E7%B1%B3%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=miguo"
+                  },
+                  {
+                      "key":  "zhenguo_shuangguo",
+                      "name":  "爽果",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E7%88%BD%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=shuangguo"
+                  },
+                  {
+                      "key":  "zhenguo_jinpai",
+                      "name":  "金牌",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E9%87%91%E7%89%8C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=jinpai"
+                  },
+                  {
+                      "key":  "zhenguo_guazi",
+                      "name":  "瓜子",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E7%93%9C%E5%AD%90.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=guazi"
+                  },
+                  {
+                      "key":  "zhenguo_huangju",
+                      "name":  "黃劇",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E9%BB%83%E5%8A%87.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=huangju"
+                  },
+                  {
+                      "key":  "zhenguo_xifan",
+                      "name":  "西飯",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E8%A5%BF%E9%A3%AF.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=xifan"
+                  },
+                  {
+                      "key":  "zhenguo_rebo",
+                      "name":  "熱播",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E7%86%B1%E6%92%AD.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=rebo"
+                  },
+                  {
+                      "key":  "zhenguo_jieguo",
+                      "name":  "桔果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E6%A1%94%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=jieguo"
+                  },
+                  {
+                      "key":  "zhenguo_cloudfront",
+                      "name":  "黃果（Cloudfront）🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E9%BB%83%E6%9E%9C%EF%BC%88Cloudfront%EF%BC%89.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=cloudfront"
+                  },
+                  {
+                      "key":  "zhenguo_shuangguoai",
+                      "name":  "爽果AI🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E7%88%BD%E6%9E%9CAI.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=shuangguoai"
+                  },
+                  {
+                      "key":  "zhenguo_dsd",
+                      "name":  "DSD🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/DSD.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=dsd"
+                  },
+                  {
+                      "key":  "zhenguo_javdb",
+                      "name":  "JavDB🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/JavDB.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=javdb"
+                  },
+                  {
+                      "key":  "zhenguo_javbus",
+                      "name":  "JavBus🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/JavBus.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=javbus"
+                  },
+                  {
+                      "key":  "zhenguo_jable",
+                      "name":  "Jable🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/Jable.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=jable"
+                  },
+                  {
+                      "key":  "zhenguo_bilifun",
+                      "name":  "BiliFun🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/BiliFun.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=bilifun"
+                  },
+                  {
+                      "key":  "zhenguo_whostv",
+                      "name":  "WhosTV🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/WhosTV.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=whostv"
+                  },
+                  {
+                      "key":  "zhenguo_av2",
+                      "name":  "AV2🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/AV2.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=av2"
+                  },
+                  {
+                      "key":  "zhenguo_hsck",
+                      "name":  "HSCK🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/HSCK.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=hsck"
+                  },
+                  {
+                      "key":  "zhenguo_hsex",
+                      "name":  "HSEX🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/HSEX.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=hsex"
+                  },
+                  {
+                      "key":  "zhenguo_javbobo",
+                      "name":  "JavBobo🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/JavBobo.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=javbobo"
+                  },
+                  {
+                      "key":  "zhenguo_hanime",
+                      "name":  "Hanime🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/Hanime.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=hanime"
+                  },
+                  {
+                      "key":  "zhenguo_x134",
+                      "name":  "134X🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/134X.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=x134"
+                  },
+                  {
+                      "key":  "zhenguo_huangguoai",
+                      "name":  "黃果AI🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E9%BB%83%E6%9E%9CAI.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=huangguoai"
+                  },
+                  {
+                      "key":  "zhenguo_huangguo_video",
+                      "name":  "黃果(Video)🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E9%BB%83%E6%9E%9C(Video).py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=huangguo-video"
+                  },
+                  {
+                      "key":  "zhenguo_yanguo",
+                      "name":  "艷果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E8%89%B7%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=yanguo"
+                  },
+                  {
+                      "key":  "zhenguo_taoguo",
+                      "name":  "桃果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E6%A1%83%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=taoguo"
+                  },
+                  {
+                      "key":  "zhenguo_youguo",
+                      "name":  "柚果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E6%9F%9A%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=youguo"
+                  },
+                  {
+                      "key":  "zhenguo_liuguo",
+                      "name":  "榴果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E6%A6%B4%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=liuguo"
+                  },
+                  {
+                      "key":  "zhenguo_meiguo",
+                      "name":  "美果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E7%BE%8E%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=meiguo"
+                  },
+                  {
+                      "key":  "zhenguo_zaoguo",
+                      "name":  "棗果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E6%A3%97%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=zaoguo"
+                  },
+                  {
+                      "key":  "zhenguo_caoguo",
+                      "name":  "草果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E8%8D%89%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=caoguo"
+                  },
+                  {
+                      "key":  "zhenguo_chaoguo",
+                      "name":  "超果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E8%B6%85%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=chaoguo"
+                  },
+                  {
+                      "key":  "zhenguo_xiongguo",
+                      "name":  "熊果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E7%86%8A%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=xiongguo"
+                  },
+                  {
+                      "key":  "zhenguo_chengguodj",
+                      "name":  "城果（短劇）🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E5%9F%8E%E6%9E%9C%EF%BC%88%E7%9F%AD%E5%8A%87%EF%BC%89.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=chengguodj"
+                  },
+                  {
+                      "key":  "zhenguo_tangguo",
+                      "name":  "糖果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E7%B3%96%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=tangguo"
+                  },
+                  {
+                      "key":  "zhenguo_fengguo",
+                      "name":  "鳳果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E9%B3%B3%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=fengguo"
+                  },
+                  {
+                      "key":  "zhenguo_jiaoguo",
+                      "name":  "角果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E8%A7%92%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=jiaoguo"
+                  },
+                  {
+                      "key":  "zhenguo_zhenguo",
+                      "name":  "貞果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E8%B2%9E%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=zhenguo"
+                  },
+                  {
+                      "key":  "zhenguo_cangguo",
+                      "name":  "倉果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E5%80%89%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=cangguo"
+                  },
+                  {
+                      "key":  "zhenguo_dangguo",
+                      "name":  "檔果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E6%AA%94%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=dangguo"
+                  },
+                  {
+                      "key":  "zhenguo_diguo",
+                      "name":  "帝果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E5%B8%9D%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "nativeonly,source=dsd"
+                  },
+                  {
+                      "key":  "zhenguo_huiguo",
+                      "name":  "會果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E6%9C%83%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=huiguo"
+                  },
+                  {
+                      "key":  "zhenguo_manman",
+                      "name":  "漫果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E6%BC%AB%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=manman"
+                  },
+                  {
+                      "key":  "zhenguo_bangguo",
+                      "name":  "榜果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E6%A6%9C%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=bangguo"
+                  },
+                  {
+                      "key":  "zhenguo_xueguo",
+                      "name":  "學果🔞",
+                      "type":  3,
+                      "api":  "https://raw.githubusercontent.com/xoman9/zhenguo/main/py/%E5%AD%B8%E6%9E%9C.py",
+                      "searchable":  0,
+                      "quickSearch":  0,
+                      "filterable":  0,
+                      "ext":  "source=xueguo"
+                  }
+              ]
+}
